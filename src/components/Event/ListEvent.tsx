@@ -102,7 +102,7 @@ const EventCard = ({
               {displayTags.map((tag) => (
                 <span
                   key={tag.id}
-                  className="max-w-full break-words rounded-full bg-tag/15 px-2 py-0.5 text-xs font-medium text-foreground/75"
+                  className="max-w-full break-words rounded-full bg-tag px-2 py-0.5 text-xs font-medium text-tag-foreground"
                 >
                   {tag.name}
                 </span>
