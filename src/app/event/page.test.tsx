@@ -187,7 +187,7 @@ describe('Event bottom bar', () => {
       await screen.findByRole('button', { name: `Remove ${tag.name}` }),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Choose tags' }))
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Personal' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Personal' }))
     fireEvent.click(screen.getByRole('button', { name: /Done/ }))
     expect(
       screen.queryByRole('button', { name: `Remove ${tag.name}` }),

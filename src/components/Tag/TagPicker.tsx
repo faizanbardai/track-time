@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useIndexedDB } from '@/components/providers/indexedDB'
@@ -245,20 +244,25 @@ export const TagPicker = ({ value, onChange, onBlur }: TagPickerProps) => {
           {loading || !dbReady ? (
             <p className="py-3 text-sm text-muted-foreground">Loading tags…</p>
           ) : filteredTags.length > 0 ? (
-            <div className="grid gap-1">
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Available tags"
+            >
               {filteredTags.map((tag) => (
-                <label
+                <button
                   key={tag.id}
-                  htmlFor={`tag-picker-${tag.id}`}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-accent"
+                  type="button"
+                  aria-pressed={selectedKeys.has(normalizeTagKey(tag.name))}
+                  onClick={() => toggleTag(tag.name)}
+                  className={`rounded-full border px-2 py-0.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                    selectedKeys.has(normalizeTagKey(tag.name))
+                      ? 'border-tag bg-tag text-tag-foreground'
+                      : 'bg-background hover:bg-accent'
+                  }`}
                 >
-                  <Checkbox
-                    id={`tag-picker-${tag.id}`}
-                    checked={selectedKeys.has(normalizeTagKey(tag.name))}
-                    onCheckedChange={() => toggleTag(tag.name)}
-                  />
-                  <span className="flex-1">{tag.name}</span>
-                </label>
+                  {tag.name}
+                </button>
               ))}
             </div>
           ) : (
