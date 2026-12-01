@@ -70,37 +70,6 @@ export const TagPicker = ({ value, onChange, onBlur }: TagPickerProps) => {
     }
   }, [open])
 
-  useEffect(() => {
-    const dialog = dialogRef.current
-    const viewport = window.visualViewport
-    if (!open || !dialog || !viewport) return
-
-    const media = window.matchMedia('(max-width: 639px)')
-    const updatePosition = () => {
-      if (!media.matches) {
-        dialog.style.removeProperty('bottom')
-        dialog.style.removeProperty('max-height')
-        return
-      }
-      // visualViewport tracks the area above Android's on-screen keyboard,
-      // including browsers that keep the layout viewport at full height.
-      dialog.style.bottom = `${Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)}px`
-      dialog.style.maxHeight = `${Math.min(viewport.height * 0.85, 704)}px`
-    }
-
-    updatePosition()
-    viewport.addEventListener('resize', updatePosition)
-    viewport.addEventListener('scroll', updatePosition)
-    window.addEventListener('resize', updatePosition)
-    return () => {
-      viewport.removeEventListener('resize', updatePosition)
-      viewport.removeEventListener('scroll', updatePosition)
-      window.removeEventListener('resize', updatePosition)
-      dialog.style.removeProperty('bottom')
-      dialog.style.removeProperty('max-height')
-    }
-  }, [open])
-
   const filteredTags = tags.filter((tag) =>
     normalizeTagKey(tag.name).includes(normalizeTagKey(query.trim())),
   )
