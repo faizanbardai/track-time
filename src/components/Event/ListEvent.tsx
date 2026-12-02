@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { memo, useMemo } from 'react'
 import { cacheEvent } from '@/helpers/indexedDB'
 import { useSettings } from '@/components/providers/settings'
+import type { TodayEventReasons } from '@/helpers/eventViews'
 
 interface ListEventProps {
   event: EventWithTags
@@ -21,6 +22,7 @@ interface ListEventProps {
   draggable?: boolean
   activeTagId?: string
   interactive?: boolean
+  todayReasons?: TodayEventReasons
 }
 
 export const ListEvent = ({ liveCounter, ...props }: ListEventProps) => (
@@ -34,6 +36,7 @@ const EventCard = ({
   draggable = false,
   activeTagId,
   interactive = true,
+  todayReasons,
 }: ListEventProps) => {
   const router = useRouter()
   const { timeFormat } = useSettings()
@@ -90,6 +93,12 @@ const EventCard = ({
             )
           )}
         </div>
+        {todayReasons && (
+          <div className="flex flex-wrap gap-1.5">
+            {todayReasons.anniversary && <TodayReason>Anniversary</TodayReason>}
+            {todayReasons.endDate && <TodayReason>Ends today</TodayReason>}
+          </div>
+        )}
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
           <div className="min-w-0 max-w-full flex-auto break-words text-xs leading-relaxed text-foreground/70 sm:text-sm">
             <p>{displayEventDatetime}</p>
@@ -119,6 +128,12 @@ const EventCard = ({
     </Card>
   )
 }
+
+const TodayReason = ({ children }: { children: string }) => (
+  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+    {children}
+  </span>
+)
 
 const LiveEventCounter = ({ event }: { event: EventWithTags }) => {
   const now = useEventListClock()

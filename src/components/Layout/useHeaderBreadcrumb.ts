@@ -9,6 +9,7 @@ import {
   getCachedEvent,
   getEvent,
   UPCOMING_TAG_ID,
+  TODAY_TAG_ID,
 } from '@/helpers/indexedDB'
 import { useIndexedDB } from '@/components/providers/indexedDB'
 import { subscribeToActiveTagChange } from '@/lib/activeTagChange'
@@ -48,6 +49,11 @@ export const useHeaderBreadcrumb = (pathname: string) => {
       }
       if (tagId === ANNIVERSARY_TAG_ID) {
         setSelectedTag('Anniversary')
+        setSelectedTagId(null)
+        return
+      }
+      if (tagId === TODAY_TAG_ID) {
+        setSelectedTag('Today')
         setSelectedTagId(null)
         return
       }

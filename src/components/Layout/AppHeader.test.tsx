@@ -13,16 +13,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppHeader } from './AppHeader'
 import { dispatchActiveTagChange } from '@/lib/activeTagChange'
 
-const { swipeable, currentPath, databaseReady, getTag } = vi.hoisted(() => ({
-  swipeable: { props: null as SwipeableProps | null },
-  currentPath: { value: '/' },
-  databaseReady: { value: false },
-  getTag: vi.fn(
-    async (
-      _id: string,
-    ): Promise<{ id: string; name: string; system: boolean } | null> => null,
-  ),
-}))
+const { swipeable, currentPath, databaseReady, getTag, listEvents } =
+  vi.hoisted(() => ({
+    swipeable: { props: null as SwipeableProps | null },
+    currentPath: { value: '/' },
+    databaseReady: { value: false },
+    getTag: vi.fn(
+      async (
+        _id: string,
+      ): Promise<{ id: string; name: string; system: boolean } | null> => null,
+    ),
+    listEvents: vi.fn(async () => []),
+  }))
 
 vi.mock('next/navigation', () => ({ usePathname: () => currentPath.value }))
 vi.mock('@/components/providers/indexedDB', () => ({
@@ -30,10 +32,14 @@ vi.mock('@/components/providers/indexedDB', () => ({
 }))
 vi.mock('@/helpers/indexedDB', () => ({
   db: { tags: { get: getTag } },
+  ALL_TAG_ID: 'all',
+  DATA_CHANGED_EVENT: 'data-changed',
+  listEventsByTag: listEvents,
   getCachedEvent: () => null,
   getEvent: vi.fn(async () => null),
   ANNIVERSARY_TAG_ID: 'anniversary',
   UPCOMING_TAG_ID: 'upcoming',
+  TODAY_TAG_ID: 'today',
 }))
 vi.mock('next-themes', () => ({
   useTheme: () => ({ theme: 'system', setTheme: vi.fn() }),
