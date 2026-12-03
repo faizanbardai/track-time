@@ -11,6 +11,7 @@ import {
   ArrowDownUp,
   ArrowUpWideNarrow,
   CakeSlice,
+  CalendarCheck2,
   Check,
   ChevronDown,
   Clock3,
@@ -19,6 +20,7 @@ import {
 import {
   ALL_TAG_ID,
   ANNIVERSARY_TAG_ID,
+  TODAY_TAG_ID,
   UPCOMING_TAG_ID,
 } from '@/helpers/indexedDB'
 import { Button } from '@/components/ui/button'
@@ -35,12 +37,14 @@ interface EventBottomBarProps {
   sortMode: EventSortMode
   onSelectTag: (tagId: string) => void
   onToggleSort: () => void
+  todayAvailable?: boolean
 }
 
 const VIEWS = [
   { id: ALL_TAG_ID, label: 'All events', Icon: ListIcon },
   { id: UPCOMING_TAG_ID, label: 'Upcoming', Icon: Clock3 },
   { id: ANNIVERSARY_TAG_ID, label: 'Anniversary', Icon: CakeSlice },
+  { id: TODAY_TAG_ID, label: 'Today', Icon: CalendarCheck2 },
 ] as const
 
 const TagButton = ({
@@ -83,15 +87,22 @@ export const EventBottomBar = ({
   sortMode,
   onSelectTag,
   onToggleSort,
+  todayAvailable = false,
 }: EventBottomBarProps) => {
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const viewPickerRef = useRef<HTMLDivElement>(null)
   const viewButtonRef = useRef<HTMLButtonElement>(null)
   const currentView = VIEWS.find(({ id }) => id === activeTagId)
   const CurrentViewIcon = currentView?.Icon ?? ListIcon
+  const availableViews = VIEWS.filter(
+    ({ id }) => id !== TODAY_TAG_ID || todayAvailable,
+  )
   const customTags = tags.filter(
     ({ id }) =>
-      id !== ALL_TAG_ID && id !== UPCOMING_TAG_ID && id !== ANNIVERSARY_TAG_ID,
+      id !== ALL_TAG_ID &&
+      id !== UPCOMING_TAG_ID &&
+      id !== ANNIVERSARY_TAG_ID &&
+      id !== TODAY_TAG_ID,
   )
   const tagScrollerRef = useActiveTagPeek(activeTagId)
 
@@ -193,7 +204,7 @@ export const EventBottomBar = ({
                 className="absolute bottom-full left-0 z-30 mb-2 min-w-48 rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
                 onKeyDown={handleViewMenuKeyDown}
               >
-                {VIEWS.map(({ id, label, Icon }) => {
+                {availableViews.map(({ id, label, Icon }) => {
                   const selected = activeTagId === id
                   return (
                     <button

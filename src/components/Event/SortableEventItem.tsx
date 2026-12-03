@@ -2,15 +2,18 @@ import { MemoizedListEvent } from '@/components/Event/ListEvent'
 import { EventWithTags } from '@/types/event'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import type { TodayEventReasons } from '@/helpers/eventViews'
 
 interface SortableEventItemProps {
   event: EventWithTags
   activeTagId: string
+  todayReasons?: TodayEventReasons
 }
 
 export const SortableEventItem = ({
   event,
   activeTagId,
+  todayReasons,
 }: SortableEventItemProps) => {
   const {
     attributes,
@@ -41,6 +44,7 @@ export const SortableEventItem = ({
         liveCounter
         draggable
         activeTagId={activeTagId}
+        todayReasons={todayReasons}
       />
     </div>
   )

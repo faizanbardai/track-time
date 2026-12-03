@@ -25,7 +25,14 @@ export type EventDraft = Omit<Event, 'createdAt' | 'updatedAt'> &
 export const ALL_TAG_ID = 'all'
 export const UPCOMING_TAG_ID = 'upcoming'
 export const ANNIVERSARY_TAG_ID = 'anniversary'
+export const TODAY_TAG_ID = 'today'
 export const DATA_CHANGED_EVENT = 'track-time:data-changed'
+
+const notifyDataChanged = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new window.Event(DATA_CHANGED_EVENT))
+  }
+}
 
 const eventCache = new Map<string, EventWithTags>()
 const MAX_CACHED_EVENTS = 50
@@ -446,7 +453,7 @@ export const saveEvent = async (
     throw new Error(
       `Event title cannot exceed ${MAX_EVENT_TITLE_LENGTH} characters`,
     )
-  return db.transaction(
+  const savedEventId = await db.transaction(
     'rw',
     db.events,
     db.tags,
@@ -473,6 +480,8 @@ export const saveEvent = async (
       return event.id
     },
   )
+  notifyDataChanged()
+  return savedEventId
 }
 
 export interface DeletedEventSnapshot {
@@ -483,18 +492,25 @@ export interface DeletedEventSnapshot {
 export const deleteEvent = async (
   eventId: string,
 ): Promise<DeletedEventSnapshot | null> => {
-  return db.transaction('rw', db.events, db.tagEventOrder, async () => {
-    const event = await db.events.get(eventId)
-    if (!event) return null
-    const orders = await db.tagEventOrder
-      .where('eventId')
-      .equals(eventId)
-      .toArray()
-    await db.tagEventOrder.bulkDelete(orders.map((order) => order.id))
-    await db.events.delete(eventId)
-    clearCachedEvent(eventId)
-    return { event, orders }
-  })
+  const snapshot = await db.transaction(
+    'rw',
+    db.events,
+    db.tagEventOrder,
+    async () => {
+      const event = await db.events.get(eventId)
+      if (!event) return null
+      const orders = await db.tagEventOrder
+        .where('eventId')
+        .equals(eventId)
+        .toArray()
+      await db.tagEventOrder.bulkDelete(orders.map((order) => order.id))
+      await db.events.delete(eventId)
+      clearCachedEvent(eventId)
+      return { event, orders }
+    },
+  )
+  if (snapshot) notifyDataChanged()
+  return snapshot
 }
 
 export const restoreDeletedEvent = async (
@@ -505,7 +521,7 @@ export const restoreDeletedEvent = async (
     await db.tagEventOrder.bulkPut(snapshot.orders)
   })
   clearCachedEvent(snapshot.event.id)
-  window.dispatchEvent(new Event(DATA_CHANGED_EVENT))
+  notifyDataChanged()
 }
 
 export const reorderEventsInTag = async (

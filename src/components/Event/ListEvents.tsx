@@ -15,9 +15,10 @@ import {
   ALL_TAG_ID,
   ANNIVERSARY_TAG_ID,
   UPCOMING_TAG_ID,
+  TODAY_TAG_ID,
 } from '@/helpers/indexedDB'
 import type { EventWithTags } from '@/types/event'
-import { getEventsForView } from '@/helpers/eventViews'
+import { getEventsForView, getTodayEventReasons } from '@/helpers/eventViews'
 import { cn } from '@/lib/utils'
 import { useEffect, useMemo, useState } from 'react'
 import { shouldRefreshSwipePreview } from './swipePreview'
@@ -39,6 +40,7 @@ export const PreviewPanel = ({
   }, [sourceEvents, isSettling])
   const upcoming = activeTagId === UPCOMING_TAG_ID
   const anniversary = activeTagId === ANNIVERSARY_TAG_ID
+  const today = activeTagId === TODAY_TAG_ID
   const viewNow = useEventListViewClock(events, { upcoming, anniversary })
   const [previewNow, setPreviewNow] = useState(() => dayjs())
 
@@ -60,6 +62,9 @@ export const PreviewPanel = ({
           event={event}
           now={previewNow}
           activeTagId={activeTagId}
+          todayReasons={
+            today ? getTodayEventReasons(event, previewNow) : undefined
+          }
         />
       ))}
     </div>
@@ -78,6 +83,9 @@ const ListEventsContent = () => {
   const [isSorting, setIsSorting] = useState(false)
   const {
     activeTagId,
+    today,
+    todayAvailable,
+    todayError,
     initialLoading,
     tagLoading,
     events,
@@ -105,9 +113,9 @@ const ListEventsContent = () => {
       className={cn('grid min-w-0 grid-rows-[1fr]', !isEmptyAllView && 'pb-40')}
       aria-busy={tagLoading}
     >
-      {error && (
+      {(error || todayError) && (
         <p role="alert" className="text-destructive">
-          {error}
+          {error ?? `Unable to load Today events: ${todayError}`}
         </p>
       )}
       <span className="sr-only" role="status" aria-live="polite">
@@ -115,7 +123,9 @@ const ListEventsContent = () => {
       </span>
       <SwipePager
         activeKey={activeTagId}
-        keys={tags.map(({ id }) => id)}
+        keys={tags
+          .filter(({ id }) => id !== TODAY_TAG_ID || todayAvailable)
+          .map(({ id }) => id)}
         onSelect={selectTag}
         disabled={isSorting}
         testId="tag-swipe-surface"
@@ -145,10 +155,18 @@ const ListEventsContent = () => {
                 void handleDragEnd(event)
               }}
             >
-              <ActiveEventList events={events} activeTagId={activeTagId} />
+              <ActiveEventList
+                events={events}
+                activeTagId={activeTagId}
+                today={today}
+              />
             </DndContext>
           ) : (
-            <StaticEventList events={events} activeTagId={activeTagId} />
+            <StaticEventList
+              events={events}
+              activeTagId={activeTagId}
+              today={today}
+            />
           )
         }
         renderNavigation={(value, select) =>
@@ -159,6 +177,7 @@ const ListEventsContent = () => {
               sortMode={sortMode}
               onSelectTag={select}
               onToggleSort={toggleSortMode}
+              todayAvailable={todayAvailable}
             />
           )
         }
@@ -170,9 +189,11 @@ const ListEventsContent = () => {
 const StaticEventList = ({
   events,
   activeTagId,
+  today = false,
 }: {
   events: EventWithTags[]
   activeTagId: string
+  today?: boolean
 }) => {
   return (
     <div className="grid min-h-full grid-cols-1 content-start gap-2">
@@ -182,6 +203,9 @@ const StaticEventList = ({
           event={event}
           liveCounter
           activeTagId={activeTagId}
+          todayReasons={
+            today ? getTodayEventReasons(event, dayjs()) : undefined
+          }
         />
       ))}
     </div>
@@ -191,9 +215,11 @@ const StaticEventList = ({
 const ActiveEventList = ({
   events,
   activeTagId,
+  today = false,
 }: {
   events: EventWithTags[]
   activeTagId: string
+  today?: boolean
 }) => {
   return (
     <SortableContext
@@ -206,6 +232,9 @@ const ActiveEventList = ({
             key={event.id}
             event={event}
             activeTagId={activeTagId}
+            todayReasons={
+              today ? getTodayEventReasons(event, dayjs()) : undefined
+            }
           />
         ))}
       </div>

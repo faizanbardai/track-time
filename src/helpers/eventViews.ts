@@ -5,6 +5,51 @@ import {
   hasAnniversaryEnabled,
 } from '@/helpers/datetime/anniversary'
 
+export type TodayEventReasons = {
+  anniversary: boolean
+  endDate: boolean
+}
+
+export const getTodayEventReasons = (
+  event: Event,
+  now: Dayjs,
+): TodayEventReasons => {
+  const eventZone = event.endDate ? event.endTimeZone : event.timeZone
+  const anniversaryNow = !event.dateOnly && eventZone ? now.tz(eventZone) : now
+  const anniversaryDay = anniversaryNow.format('YYYY-MM-DD')
+  let anniversary = false
+
+  if (hasAnniversaryEnabled(event)) {
+    const occurrence = getNextAnniversaryOccurrence(
+      event,
+      anniversaryNow.startOf('day'),
+    )
+    anniversary = occurrence.format('YYYY-MM-DD') === anniversaryDay
+  }
+
+  let endDate = false
+  if (event.endDate) {
+    const endZone = event.endTimeZone
+    const endDay =
+      !event.dateOnly && endZone
+        ? dayjs(event.endDate).tz(endZone).format('YYYY-MM-DD')
+        : dayjs(event.endDate).format('YYYY-MM-DD')
+    const today =
+      !event.dateOnly && endZone
+        ? now.tz(endZone).format('YYYY-MM-DD')
+        : now.format('YYYY-MM-DD')
+    endDate = endDay === today
+  }
+
+  return { anniversary, endDate }
+}
+
+export const filterTodayEvents = (events: EventWithTags[], now: Dayjs) =>
+  events.filter((event) => {
+    const reasons = getTodayEventReasons(event, now)
+    return reasons.anniversary || reasons.endDate
+  })
+
 export const isUpcomingOrOngoingEvent = (event: Event, now: Dayjs) => {
   const nowTimestamp = now.valueOf()
   if (dayjs(event.datetime).valueOf() > nowTimestamp) return true

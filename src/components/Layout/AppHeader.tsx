@@ -1,21 +1,24 @@
 'use client'
 
-import { ChevronRight, Menu, Plus } from 'lucide-react'
+import { Bell, ChevronRight, Menu, Plus } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Button } from '@/components/ui/button'
 import { OfflineAwareLink } from '@/components/OfflineAwareLink'
 import { PATHS } from '@/constants/paths'
+import { TODAY_TAG_ID } from '@/helpers/indexedDB'
 import { NAVIGATION_LABELS } from '@/constants/navigation'
 import Container from '@/ui/Container/Container'
 import { AppDrawer } from './AppDrawer'
 import { useAppDrawer } from './useAppDrawer'
 import { useHeaderBreadcrumb } from './useHeaderBreadcrumb'
+import { useTodayEvents } from '@/components/Event/useTodayEvents'
 
 export const AppHeader = () => {
   const pathname = usePathname()
   const breadcrumb = useHeaderBreadcrumb(pathname)
   const drawer = useAppDrawer()
+  const { events: todayEvents, available: todayAvailable } = useTodayEvents()
 
   return (
     <Dialog.Root
@@ -73,6 +76,31 @@ export const AppHeader = () => {
               </ol>
             )}
           </nav>
+          {pathname === PATHS.HOME && todayAvailable && (
+            <Button
+              asChild
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="relative min-h-11 min-w-11 shrink-0"
+              aria-label={`Today's events, ${todayEvents.length}`}
+              title="Today"
+            >
+              <OfflineAwareLink
+                href={`${PATHS.HOME}?${new URLSearchParams({
+                  tag: TODAY_TAG_ID,
+                })}`}
+              >
+                <Bell aria-hidden="true" className="size-5" />
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-0.5 -top-0.5 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground"
+                >
+                  {todayEvents.length}
+                </span>
+              </OfflineAwareLink>
+            </Button>
+          )}
           {pathname === PATHS.HOME && (
             <Button
               asChild
