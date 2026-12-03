@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.9.0...track-time-v0.10.0) (2026-12-03)
+
+
+### Features
+
+* add Today events view and related functionality ([#95](https://github.com/faizanbardai/track-time/issues/95)) ([c49d9d8](https://github.com/faizanbardai/track-time/commit/c49d9d82046ed2f15866fe83ebe9d1177398e9d8))
+
 ## [0.9.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.8.0...track-time-v0.9.0) (2026-11-20)
 
 
