@@ -76,7 +76,7 @@ export const AppHeader = () => {
               </ol>
             )}
           </nav>
-          {todayAvailable && (
+          {pathname === PATHS.HOME && todayAvailable && (
             <Button
               asChild
               type="button"
