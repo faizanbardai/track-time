@@ -18,6 +18,7 @@ export const useTodayEvents = () => {
   const [allEvents, setAllEvents] = useState<EventWithTags[]>(EMPTY_EVENTS)
   const [now, setNow] = useState(() => dayjs())
   const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!dbReady || dbError) return
@@ -29,10 +30,16 @@ export const useTodayEvents = () => {
           if (!cancelled) {
             setAllEvents(events)
             setLoaded(true)
+            setError(null)
           }
         })
-        .catch(() => {
-          if (!cancelled) setLoaded(true)
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setLoaded(true)
+            setError(
+              err instanceof Error ? err.message : 'Unknown storage error',
+            )
+          }
         })
     }
     const refreshWhenVisible = () => {
@@ -53,5 +60,5 @@ export const useTodayEvents = () => {
     () => filterTodayEvents(allEvents, now),
     [allEvents, now],
   )
-  return { events, now, loaded, available: loaded && events.length > 0 }
+  return { events, now, loaded, error, available: loaded && events.length > 0 }
 }

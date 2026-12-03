@@ -85,6 +85,7 @@ const ListEventsContent = () => {
     activeTagId,
     today,
     todayAvailable,
+    todayError,
     initialLoading,
     tagLoading,
     events,
@@ -112,9 +113,9 @@ const ListEventsContent = () => {
       className={cn('grid min-w-0 grid-rows-[1fr]', !isEmptyAllView && 'pb-40')}
       aria-busy={tagLoading}
     >
-      {error && (
+      {(error || todayError) && (
         <p role="alert" className="text-destructive">
-          {error}
+          {error ?? `Unable to load Today events: ${todayError}`}
         </p>
       )}
       <span className="sr-only" role="status" aria-live="polite">

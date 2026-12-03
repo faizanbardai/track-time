@@ -84,6 +84,7 @@ export const useListEvents = () => {
     events: todayEvents,
     loaded: todayLoaded,
     available: todayAvailable,
+    error: todayError,
   } = useTodayEvents()
   const { startLoading, stopLoading } = useLoadingActions()
 
@@ -318,6 +319,7 @@ export const useListEvents = () => {
     activeTagId,
     today,
     todayAvailable,
+    todayError,
     events,
     eventsByTag,
     initialLoading: loading && loadedTagId === null && !dbError,
