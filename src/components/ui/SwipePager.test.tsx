@@ -78,7 +78,7 @@ describe('SwipePager', () => {
     )
     finish()
     expect(panel('restore').getAttribute('aria-hidden')).toBe('false')
-    expect(track.style.transform).toBe('translate3d(0px, 0, 0)')
+    expect(track.style.transform).toBe('translate3d(0px, 0px, 0px)')
     swipe(100)
     expect(track.style.transform).toBe('translate3d(var(--swipe-step), 0, 0)')
     finish()
