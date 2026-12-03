@@ -23,6 +23,7 @@ export const useTodayEvents = () => {
     if (!dbReady || dbError) return
     let cancelled = false
     const refresh = () => {
+      setNow(dayjs())
       listEventsByTag(ALL_TAG_ID)
         .then((events) => {
           if (!cancelled) {
@@ -34,14 +35,17 @@ export const useTodayEvents = () => {
           if (!cancelled) setLoaded(true)
         })
     }
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
 
     refresh()
     window.addEventListener(DATA_CHANGED_EVENT, refresh)
-    const timer = window.setInterval(() => setNow(dayjs()), 30_000)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
     return () => {
       cancelled = true
       window.removeEventListener(DATA_CHANGED_EVENT, refresh)
-      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
     }
   }, [dbError, dbReady])
 
