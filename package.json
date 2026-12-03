@@ -18,8 +18,8 @@
     "test": "vitest run",
     "check": "npm run test && npm run knip && npm run lint && npm run prettier && npm run typecheck",
     "prepare": "husky",
-    "cypress:open": "cypress open",
-    "cypress:run": "cypress run",
+    "cypress:open": "cypress open --browser chrome",
+    "cypress:run": "cypress run --browser chrome",
     "typecheck": "tsc --noEmit"
   },
   "lint-staged": {
@@ -59,7 +59,7 @@
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "cypress": "15.21.2",
+    "cypress": "16.5.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "15.5.28",
     "eslint-config-prettier": "^10.1.9",
