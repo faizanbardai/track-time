@@ -245,7 +245,7 @@ describe('AppHeader navigation drawer', () => {
         event: new Event('touchmove'),
         vxvy: [-0.2, 0],
       } as SwipeEventData)
-      expect(drawer.style.translate).toBe('-60px 0')
+      expect(drawer.style.translate).toBe('-60px')
       swipeable.props?.onSwiped?.({
         absX: 120,
         absY: 0,
