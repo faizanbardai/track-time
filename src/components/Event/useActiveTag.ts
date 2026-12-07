@@ -1,7 +1,7 @@
 import { ALL_TAG_ID } from '@/helpers/indexedDB'
 import { Tag } from '@/types/event'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { isBrowserOffline } from '@/lib/offlineNavigation'
 import { dispatchActiveTagChange } from '@/lib/activeTagChange'
 import {
@@ -38,7 +38,8 @@ export const useActiveTag = (tags: Tag[]) => {
     getServerSavedTagId,
   )
   const urlTagId = searchParams.get(TAG_QUERY_PARAM)
-  const requestedTagId = urlTagId ?? savedTagId ?? ALL_TAG_ID
+  const [optimisticTagId, setOptimisticTagId] = useState<string | null>(null)
+  const requestedTagId = optimisticTagId ?? urlTagId ?? savedTagId ?? ALL_TAG_ID
   const activeTagId = tags.some((tag) => tag.id === requestedTagId)
     ? requestedTagId
     : ALL_TAG_ID
@@ -59,6 +60,16 @@ export const useActiveTag = (tags: Tag[]) => {
   useEffect(() => {
     if (tags.length === 0) return
 
+    const urlMatchesOptimistic =
+      optimisticTagId === ALL_TAG_ID
+        ? urlTagId === null
+        : urlTagId === optimisticTagId
+    if (optimisticTagId !== null && urlMatchesOptimistic) {
+      // The URL has caught up with the local selection.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOptimisticTagId(null)
+    }
+
     const nextTagId = activeTagId
     dispatchActiveTagChange(
       nextTagId === ALL_TAG_ID ? null : nextTagId,
@@ -77,10 +88,19 @@ export const useActiveTag = (tags: Tag[]) => {
       nextSearchParams.set(TAG_QUERY_PARAM, nextTagId)
       replaceUrl(`${pathname}?${nextSearchParams.toString()}`)
     }
-  }, [activeTagId, pathname, replaceUrl, searchParams, tags, urlTagId])
+  }, [
+    activeTagId,
+    optimisticTagId,
+    pathname,
+    replaceUrl,
+    searchParams,
+    tags,
+    urlTagId,
+  ])
 
   const selectTag = useCallback(
     (tagId: string) => {
+      setOptimisticTagId(tagId)
       dispatchActiveTagChange(
         tagId === ALL_TAG_ID ? null : tagId,
         tags.find((tag) => tag.id === tagId)?.name,
