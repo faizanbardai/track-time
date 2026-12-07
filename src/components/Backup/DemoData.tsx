@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sparkles, Trash2 } from 'lucide-react'
 import { useIndexedDB } from '@/components/providers/indexedDB'
 import { Button } from '@/components/ui/button'
@@ -24,18 +24,26 @@ export const DemoData = () => {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
 
-  const refreshCount = useCallback(async () => {
-    if (!dbReady) return
-    setEventCount(await getDemoEventCount())
-  }, [dbReady])
-
   useEffect(() => {
-    void refreshCount().catch((reason: unknown) => {
-      setError(
-        reason instanceof Error ? reason.message : 'Unable to read demo data.',
-      )
-    })
-  }, [refreshCount])
+    if (!dbReady) return
+    let cancelled = false
+    getDemoEventCount()
+      .then((count) => {
+        if (!cancelled) setEventCount(count)
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : 'Unable to read demo data.',
+          )
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [dbReady])
 
   const handleToggle = async () => {
     setBusy(true)

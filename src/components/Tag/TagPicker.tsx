@@ -38,15 +38,12 @@ export const TagPicker = ({ value, onChange, onBlur }: TagPickerProps) => {
     () => new Set(selectedNames.map(normalizeTagKey)),
     [selectedNames],
   )
+  const errorMessage =
+    error ?? (dbError ? `Local storage is unavailable: ${dbError}` : null)
 
   useEffect(() => {
-    if (dbError) {
-      setError(`Local storage is unavailable: ${dbError}`)
-      setLoading(false)
-      return
-    }
+    if (dbError) return
     if (!dbReady) return
-    setLoading(true)
     startLoading()
     listTags()
       .then((loaded) => setTags(loaded.filter((tag) => !tag.system)))
@@ -81,6 +78,7 @@ export const TagPicker = ({ value, onChange, onBlur }: TagPickerProps) => {
     !tags.some(
       (tag) => normalizeTagKey(tag.name) === normalizeTagKey(normalizedQuery),
     )
+  const isLoading = !dbError && (loading || !dbReady)
 
   const setSelected = (names: string[]) => onChange(serialize(names))
 
@@ -200,7 +198,7 @@ export const TagPicker = ({ value, onChange, onBlur }: TagPickerProps) => {
             value={query}
             maxLength={MAX_TAG_NAME_LENGTH}
             aria-label="Search tags"
-            aria-describedby={error ? 'tag-picker-error' : undefined}
+            aria-describedby={errorMessage ? 'tag-picker-error' : undefined}
             placeholder="Search tags"
             onChange={(event) => {
               setQuery(event.target.value)
@@ -210,7 +208,7 @@ export const TagPicker = ({ value, onChange, onBlur }: TagPickerProps) => {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3">
-          {loading || !dbReady ? (
+          {isLoading ? (
             <p className="py-3 text-sm text-muted-foreground">Loading tags…</p>
           ) : filteredTags.length > 0 ? (
             <div
@@ -256,13 +254,13 @@ export const TagPicker = ({ value, onChange, onBlur }: TagPickerProps) => {
                 : `Create and add “${normalizedQuery}”`}
             </Button>
           )}
-          {error && (
+          {errorMessage && (
             <p
               id="tag-picker-error"
               role="alert"
               className="text-sm text-destructive"
             >
-              {error}
+              {errorMessage}
             </p>
           )}
           <Button

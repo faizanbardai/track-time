@@ -36,17 +36,16 @@ export const PreviewPanel = ({
 }) => {
   const [events, setEvents] = useState(sourceEvents)
   useEffect(() => {
-    if (shouldRefreshSwipePreview(isSettling)) setEvents(sourceEvents)
+    if (!shouldRefreshSwipePreview(isSettling)) return
+    // Keep the preview snapshot stable until the swipe animation has settled.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEvents(sourceEvents)
   }, [sourceEvents, isSettling])
   const upcoming = activeTagId === UPCOMING_TAG_ID
   const anniversary = activeTagId === ANNIVERSARY_TAG_ID
   const today = activeTagId === TODAY_TAG_ID
   const viewNow = useEventListViewClock(events, { upcoming, anniversary })
-  const [previewNow, setPreviewNow] = useState(() => dayjs())
-
-  useEffect(() => {
-    setPreviewNow(dayjs())
-  }, [events])
+  const previewNow = viewNow
 
   const visibleEvents = useMemo(
     () =>

@@ -51,6 +51,8 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     const pending = takePendingDeleteUndo()
     if (!pending) return
 
+    // Restore the one-shot undo notice read from session storage after navigation.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setToast({
       message: 'Event deleted',
       durationMs: Math.min(

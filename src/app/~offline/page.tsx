@@ -4,18 +4,25 @@ import { Button } from '@/components/ui/button'
 import { OfflineAwareLink } from '@/components/OfflineAwareLink'
 import { EventDetails } from '@/components/Event/EventDetails'
 import { getOfflineEventId } from '@/helpers/offlineRoute'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
+
+const subscribeToPathname = (onChange: () => void) => {
+  window.addEventListener('popstate', onChange)
+  return () => window.removeEventListener('popstate', onChange)
+}
+
+const getPathname = () => window.location.pathname
+const getServerPathname = () => ''
 
 export default function OfflinePage() {
-  const [eventId, setEventId] = useState<string | null>(null)
-  const [routeResolved, setRouteResolved] = useState(false)
+  const pathname = useSyncExternalStore(
+    subscribeToPathname,
+    getPathname,
+    getServerPathname,
+  )
+  const eventId = pathname ? getOfflineEventId(pathname) : null
 
-  useEffect(() => {
-    setEventId(getOfflineEventId(window.location.pathname))
-    setRouteResolved(true)
-  }, [])
-
-  if (!routeResolved) return <main aria-busy="true" />
+  if (!pathname) return <main aria-busy="true" />
 
   if (eventId) {
     return (

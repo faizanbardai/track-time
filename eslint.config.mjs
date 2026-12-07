@@ -27,9 +27,6 @@ const eslintConfig = [
   ...compat.extends('plugin:prettier/recommended'),
   {
     rules: {
-      // Next 16's bundled React Hooks ruleset flags existing effect-driven
-      // synchronization throughout the app. Review these patterns separately.
-      'react-hooks/set-state-in-effect': 'off',
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
