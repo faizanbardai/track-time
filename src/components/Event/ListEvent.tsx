@@ -54,6 +54,8 @@ const EventCard = ({
   const handleClick = () => {
     cacheEvent(event)
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      // Full navigation lets the service worker handle offline event requests.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign(eventPath)
       return
     }

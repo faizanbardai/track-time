@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TimeZonePicker } from './TimeZonePicker'
-import { useForm, Controller } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
@@ -71,18 +71,32 @@ const getFormDefaultValues = (
 }
 
 const CreateOrUpdateEvent = ({ event, defaultTags = '' }: EventPageProps) => {
-  const { register, handleSubmit, control, watch, setValue, formState } =
+  const { register, handleSubmit, control, setValue, formState } =
     useForm<EventFormData>({
       defaultValues: getFormDefaultValues(event, defaultTags),
     })
-  const startDate = watch('date')
-  const dateOnly = watch('dateOnly')
-  const hasEnd = watch('hasEnd')
-  const timeZone = watch('timeZone')
-  const startTime = watch('time')
-  const endDate = watch('endDate')
-  const endTime = watch('endTime')
-  const title = watch('title')
+  const [
+    startDate,
+    dateOnly,
+    hasEnd,
+    timeZone,
+    startTime,
+    endDate,
+    endTime,
+    title,
+  ] = useWatch({
+    control,
+    name: [
+      'date',
+      'dateOnly',
+      'hasEnd',
+      'timeZone',
+      'time',
+      'endDate',
+      'endTime',
+      'title',
+    ] as const,
+  })
   const [differentEndZone, setDifferentEndZone] = useState(() => {
     const defaults = getFormDefaultValues(event, defaultTags)
     return defaults.timeZone !== defaults.endTimeZone

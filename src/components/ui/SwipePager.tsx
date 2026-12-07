@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useLayoutEffect, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useSwipeNavigation } from './useSwipeNavigation'
 import { cn } from '@/lib/utils'
 
@@ -28,22 +28,25 @@ export const SwipePager = <T extends string>({
   tabIdBase,
   testId,
 }: SwipePagerProps<T>) => {
-  const [displayedKey, setDisplayedKey] = useState(activeKey)
+  const [displayedSelection, setDisplayedSelection] = useState<{
+    activeKey: T
+    key: T
+  } | null>(null)
+  const displayedKey =
+    displayedSelection?.activeKey === activeKey
+      ? displayedSelection.key
+      : activeKey
   const { bind, cancel, isSettling, trackRef } = useSwipeNavigation({
     activeKey,
     keys,
     onSelect,
-    onSwipeCommit: setDisplayedKey,
+    onSwipeCommit: (key) => setDisplayedSelection({ activeKey, key }),
     disabled,
   })
 
-  useLayoutEffect(() => {
-    setDisplayedKey(activeKey)
-  }, [activeKey, disabled])
-
   const select = (key: T) => {
     cancel()
-    setDisplayedKey(key)
+    setDisplayedSelection({ activeKey: key, key })
     onSelect(key)
   }
   const activeIndex = keys.indexOf(activeKey)
@@ -54,7 +57,7 @@ export const SwipePager = <T extends string>({
         {...bind}
         onTouchCancel={() => {
           cancel()
-          setDisplayedKey(activeKey)
+          setDisplayedSelection({ activeKey, key: activeKey })
         }}
         data-testid={testId}
         className={cn(

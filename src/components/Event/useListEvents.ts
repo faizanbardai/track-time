@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   KeyboardSensor,
   MouseSensor,
@@ -26,6 +33,11 @@ import { useEventListViewClock } from '@/components/Event/useEventListViewClock'
 import { getEventsForView, sortEventsByStartDate } from '@/helpers/eventViews'
 import { useLoadingActions } from '@/components/providers/loading'
 import { useTodayEvents } from './useTodayEvents'
+import {
+  readLocalStorage,
+  subscribeToStorageKey,
+  writeLocalStorage,
+} from '@/lib/browserStorage'
 
 const UPCOMING_TAG: Tag = {
   id: UPCOMING_TAG_ID,
@@ -56,6 +68,8 @@ const EMPTY_EVENTS: EventWithTags[] = []
 export type EventSortMode = 'user' | 'asc' | 'desc'
 
 const SORT_MODE_KEY = 'track-time:event-sort-mode:'
+const SORT_MODE_CHANGE_EVENT = 'track-time:event-sort-mode-change'
+const inMemorySortModes = new Map<string, EventSortMode>()
 const defaultSortMode = (tagId: string): EventSortMode =>
   tagId === ALL_TAG_ID ||
   tagId === UPCOMING_TAG_ID ||
@@ -65,10 +79,42 @@ const defaultSortMode = (tagId: string): EventSortMode =>
     : 'user'
 
 const readSortMode = (tagId: string): EventSortMode => {
+  const inMemory = inMemorySortModes.get(tagId)
+  if (inMemory) return inMemory
   if (typeof window === 'undefined') return defaultSortMode(tagId)
-  const value = window.localStorage.getItem(`${SORT_MODE_KEY}${tagId}`)
+  const value = readLocalStorage(`${SORT_MODE_KEY}${tagId}`)
   if (value === 'asc' || value === 'desc' || value === 'user') return value
   return defaultSortMode(tagId)
+}
+
+const subscribeToSortMode = (
+  tagId: string,
+  onChange: () => void,
+): (() => void) => {
+  const key = `${SORT_MODE_KEY}${tagId}`
+  const unsubscribeStorage = subscribeToStorageKey(key, (event) => {
+    if (event.key === null) inMemorySortModes.clear()
+    else inMemorySortModes.delete(tagId)
+    onChange()
+  })
+  const handleSameTabChange = (event: Event) => {
+    if ((event as CustomEvent<string>).detail === tagId) onChange()
+  }
+  window.addEventListener(SORT_MODE_CHANGE_EVENT, handleSameTabChange)
+  return () => {
+    unsubscribeStorage()
+    window.removeEventListener(SORT_MODE_CHANGE_EVENT, handleSameTabChange)
+  }
+}
+
+const useSortMode = (tagId: string) => {
+  const subscribe = useCallback(
+    (onChange: () => void) => subscribeToSortMode(tagId, onChange),
+    [tagId],
+  )
+  const getSnapshot = useCallback(() => readSortMode(tagId), [tagId])
+  const getServerSnapshot = useCallback(() => defaultSortMode(tagId), [tagId])
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
 const listEventsForTag = (tagId: string) => {
@@ -93,11 +139,9 @@ export const useListEvents = () => {
   >({})
   const eventsByTagRef = useRef<Record<string, EventWithTags[]>>({})
   const [tags, setTags] = useState<Tag[]>([])
-  const [loadedTagId, setLoadedTagId] = useState<string | null>(null)
   const [refreshVersion, setRefreshVersion] = useState(0)
-  const [sortModes, setSortModes] = useState<Record<string, EventSortMode>>({})
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const viewTags = useMemo(
     () => [
       ...tags.slice(0, 1),
@@ -114,7 +158,9 @@ export const useListEvents = () => {
     selectTag: persistActiveTag,
   } = useActiveTag(viewTags)
   const loadedEvents = eventsByTag[activeTagId] ?? EMPTY_EVENTS
-  const sortMode = sortModes[activeTagId] ?? defaultSortMode(activeTagId)
+  const activeTagLoaded = activeTagId in eventsByTag
+  const hasLoadedAnyTag = Object.keys(eventsByTag).length > 0
+  const sortMode = useSortMode(activeTagId)
   const upcoming = activeTagId === UPCOMING_TAG_ID
   const anniversary = activeTagId === ANNIVERSARY_TAG_ID
   const today = activeTagId === TODAY_TAG_ID
@@ -130,37 +176,27 @@ export const useListEvents = () => {
   )
 
   useEffect(() => {
-    if (dbError) {
-      setError(`Local storage is unavailable: ${dbError}`)
-      setLoading(false)
-      return
-    }
+    if (dbError) return
     if (!dbReady) return
 
     startLoading()
     listTags()
       .then((loadedTags) => {
         setTags(loadedTags)
-        setError(null)
+        setLoadError(null)
       })
       .catch((err) => {
-        setError(err.message)
+        setLoadError(err.message)
         setLoading(false)
       })
       .finally(stopLoading)
   }, [dbError, dbReady, startLoading, stopLoading])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const mode = readSortMode(activeTagId)
-    setSortModes((modes) => ({ ...modes, [activeTagId]: mode }))
-  }, [activeTagId])
-
-  useEffect(() => {
     const refreshEvents = () => {
       eventsByTagRef.current = {}
       setEventsByTag({})
-      setLoadedTagId(null)
+      setLoadError(null)
       setLoading(true)
       setRefreshVersion((version) => version + 1)
     }
@@ -193,23 +229,16 @@ export const useListEvents = () => {
     const cachedEvents = eventsByTagRef.current[activeTagId]
     if (today) {
       cacheEvents(TODAY_TAG_ID, todayEvents)
-      setLoadedTagId(TODAY_TAG_ID)
-      setLoading(false)
-    } else if (cachedEvents) {
-      setLoadedTagId(activeTagId)
-      setLoading(false)
-    } else {
-      setLoading(true)
+    } else if (!cachedEvents) {
       startLoading()
       listEventsForTag(activeTagId)
         .then((loadedEvents) => {
           if (cancelled) return
           cacheEvents(activeTagId, loadedEvents)
-          setLoadedTagId(activeTagId)
-          setError(null)
+          setLoadError(null)
         })
         .catch((err) => {
-          if (!cancelled) setError(err.message)
+          if (!cancelled) setLoadError(err.message)
         })
         .finally(() => {
           stopLoading()
@@ -252,12 +281,13 @@ export const useListEvents = () => {
   ])
 
   const selectTag = (tagId: string) => {
+    setLoadError(null)
     setLoading(!(tagId in eventsByTagRef.current))
     persistActiveTag(tagId)
   }
 
   const toggleSortMode = () => {
-    const current = sortModes[activeTagId] ?? defaultSortMode(activeTagId)
+    const current = sortMode
     const next: EventSortMode =
       activeTagId === ALL_TAG_ID ||
       activeTagId === UPCOMING_TAG_ID ||
@@ -271,8 +301,14 @@ export const useListEvents = () => {
           : current === 'asc'
             ? 'desc'
             : 'user'
-    setSortModes((modes) => ({ ...modes, [activeTagId]: next }))
-    window.localStorage.setItem(`${SORT_MODE_KEY}${activeTagId}`, next)
+    if (writeLocalStorage(`${SORT_MODE_KEY}${activeTagId}`, next)) {
+      inMemorySortModes.delete(activeTagId)
+    } else {
+      inMemorySortModes.set(activeTagId, next)
+    }
+    window.dispatchEvent(
+      new CustomEvent(SORT_MODE_CHANGE_EVENT, { detail: activeTagId }),
+    )
   }
 
   const sensors = useSensors(
@@ -309,7 +345,7 @@ export const useListEvents = () => {
         activeTagId,
         ordered.map((e) => e.id),
       ).catch((err) => {
-        setError(err.message)
+        setLoadError(err.message)
       })
       return nextEventsByTag
     })
@@ -322,9 +358,17 @@ export const useListEvents = () => {
     todayError,
     events,
     eventsByTag,
-    initialLoading: loading && loadedTagId === null && !dbError,
-    tagLoading: loading && loadedTagId !== null,
-    error,
+    initialLoading:
+      !dbError &&
+      !loadError &&
+      (loading || !activeTagLoaded) &&
+      !hasLoadedAnyTag,
+    tagLoading:
+      !dbError &&
+      !loadError &&
+      (loading || !activeTagLoaded) &&
+      hasLoadedAnyTag,
+    error: dbError ? `Local storage is unavailable: ${dbError}` : loadError,
     sensors,
     tags: viewTags,
     selectTag,
@@ -336,8 +380,7 @@ export const useListEvents = () => {
       sortMode === 'user',
     handleDragEnd,
     sortMode,
-    sortModes,
-    getSortMode: (tagId: string) => sortModes[tagId] ?? readSortMode(tagId),
+    getSortMode: readSortMode,
     toggleSortMode,
   }
 }

@@ -19,15 +19,16 @@ export const useHeaderBreadcrumb = (pathname: string) => {
   const eventId = pathname.startsWith(`${PATHS.EVENT}/`)
     ? pathname.slice(`${PATHS.EVENT}/`.length)
     : null
-  const [eventTitle, setEventTitle] = useState<{
+  const [loadedEventTitle, setLoadedEventTitle] = useState<{
     eventId: string
     title: string
-  } | null>(() => {
-    const cachedEvent = eventId ? getCachedEvent(eventId) : null
-    return cachedEvent
-      ? { eventId: cachedEvent.id, title: cachedEvent.title }
+  } | null>(null)
+  const cachedEvent = eventId ? getCachedEvent(eventId) : null
+  const eventTitle = cachedEvent
+    ? { eventId: cachedEvent.id, title: cachedEvent.title }
+    : loadedEventTitle?.eventId === eventId
+      ? loadedEventTitle
       : null
-  })
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null)
 
@@ -97,28 +98,20 @@ export const useHeaderBreadcrumb = (pathname: string) => {
   }, [dbReady, pathname])
 
   useEffect(() => {
-    if (!eventId) return
+    if (!eventId || !dbReady) return
 
     let cancelled = false
-    const cachedEvent = getCachedEvent(eventId)
-    setEventTitle(
-      cachedEvent
-        ? { eventId: cachedEvent.id, title: cachedEvent.title }
-        : null,
-    )
-    if (dbReady) {
-      getEvent(eventId)
-        .then((event) => {
-          if (!cancelled) {
-            setEventTitle(
-              event ? { eventId: event.id, title: event.title } : null,
-            )
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setEventTitle(null)
-        })
-    }
+    getEvent(eventId)
+      .then((event) => {
+        if (!cancelled) {
+          setLoadedEventTitle(
+            event ? { eventId: event.id, title: event.title } : null,
+          )
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedEventTitle(null)
+      })
 
     return () => {
       cancelled = true

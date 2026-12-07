@@ -112,6 +112,8 @@ export const useSwipeNavigation = <T extends string>({
   useLayoutEffect(() => {
     clearSettleTimer()
     updateTrack(0, false)
+    // Reset the gesture state when controlled navigation changes externally.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsSettling(false)
   }, [activeKey, clearSettleTimer, disabled, updateTrack])
 

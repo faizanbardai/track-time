@@ -15,6 +15,8 @@ export const useEventListViewClock = (
 
   useEffect(() => {
     const current = dayjs().add(transitionVersion > 0 ? 1 : 0, 'millisecond')
+    // Resync the clock when event boundaries or the selected view changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setNow(current)
 
     const nextTransition = getNextEventViewTransition(
