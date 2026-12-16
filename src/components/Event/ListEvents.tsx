@@ -22,6 +22,7 @@ import { getEventsForView, getTodayEventReasons } from '@/helpers/eventViews'
 import { cn } from '@/lib/utils'
 import { useEffect, useMemo, useState } from 'react'
 import { shouldRefreshSwipePreview } from './swipePreview'
+import { EventTimeline } from './EventTimeline'
 
 export const PreviewPanel = ({
   events: sourceEvents,
@@ -53,7 +54,9 @@ export const PreviewPanel = ({
     [anniversary, events, sortMode, upcoming, viewNow],
   )
 
-  return (
+  return activeTagId === ALL_TAG_ID ? (
+    <EventTimeline events={visibleEvents} sortMode={sortMode} />
+  ) : (
     <div className="grid min-h-full content-start gap-2">
       {visibleEvents.map((event) => (
         <MemoizedListEvent
@@ -109,7 +112,7 @@ const ListEventsContent = () => {
 
   return (
     <div
-      className={cn('grid min-w-0 grid-rows-[1fr]', !isEmptyAllView && 'pb-40')}
+      className={cn('grid min-w-0 grid-rows-[1fr]', !isEmptyAllView && 'pb-56')}
       aria-busy={tagLoading}
     >
       {(error || todayError) && (
@@ -165,6 +168,7 @@ const ListEventsContent = () => {
               events={events}
               activeTagId={activeTagId}
               today={today}
+              sortMode={sortMode}
             />
           )
         }
@@ -189,11 +193,17 @@ const StaticEventList = ({
   events,
   activeTagId,
   today = false,
+  sortMode = 'asc',
 }: {
   events: EventWithTags[]
   activeTagId: string
   today?: boolean
+  sortMode?: 'user' | 'asc' | 'desc'
 }) => {
+  if (activeTagId === ALL_TAG_ID) {
+    return <EventTimeline events={events} sortMode={sortMode} />
+  }
+
   return (
     <div className="grid min-h-full grid-cols-1 content-start gap-2">
       {events.map((event) => (
