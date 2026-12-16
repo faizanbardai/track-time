@@ -3,7 +3,6 @@
 import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import dayjs from 'dayjs'
-import { SortableEventItem } from './SortableEventItem'
 import { MemoizedListEvent } from '@/components/Event/ListEvent'
 import { EventListClock } from '@/components/Event/EventListClock'
 import { useEventListViewClock } from '@/components/Event/useEventListViewClock'
@@ -23,6 +22,13 @@ import { cn } from '@/lib/utils'
 import { useEffect, useMemo, useState } from 'react'
 import { shouldRefreshSwipePreview } from './swipePreview'
 import { EventTimeline } from './EventTimeline'
+
+const isTimelineView = (tagId?: string) =>
+  tagId === ALL_TAG_ID ||
+  (tagId !== undefined &&
+    tagId !== UPCOMING_TAG_ID &&
+    tagId !== ANNIVERSARY_TAG_ID &&
+    tagId !== TODAY_TAG_ID)
 
 export const PreviewPanel = ({
   events: sourceEvents,
@@ -54,8 +60,12 @@ export const PreviewPanel = ({
     [anniversary, events, sortMode, upcoming, viewNow],
   )
 
-  return activeTagId === ALL_TAG_ID ? (
-    <EventTimeline events={visibleEvents} sortMode={sortMode} />
+  return isTimelineView(activeTagId) ? (
+    <EventTimeline
+      events={visibleEvents}
+      sortMode={sortMode}
+      activeTagId={activeTagId}
+    />
   ) : (
     <div className="grid min-h-full content-start gap-2">
       {visibleEvents.map((event) => (
@@ -157,11 +167,7 @@ const ListEventsContent = () => {
                 void handleDragEnd(event)
               }}
             >
-              <ActiveEventList
-                events={events}
-                activeTagId={activeTagId}
-                today={today}
-              />
+              <ActiveEventList events={events} activeTagId={activeTagId} />
             </DndContext>
           ) : (
             <StaticEventList
@@ -200,8 +206,14 @@ const StaticEventList = ({
   today?: boolean
   sortMode?: 'user' | 'asc' | 'desc'
 }) => {
-  if (activeTagId === ALL_TAG_ID) {
-    return <EventTimeline events={events} sortMode={sortMode} />
+  if (isTimelineView(activeTagId)) {
+    return (
+      <EventTimeline
+        events={events}
+        sortMode={sortMode}
+        activeTagId={activeTagId}
+      />
+    )
   }
 
   return (
@@ -224,29 +236,21 @@ const StaticEventList = ({
 const ActiveEventList = ({
   events,
   activeTagId,
-  today = false,
 }: {
   events: EventWithTags[]
   activeTagId: string
-  today?: boolean
 }) => {
   return (
     <SortableContext
       items={events.map((event) => String(event.id))}
       strategy={verticalListSortingStrategy}
     >
-      <div className="grid min-h-full grid-cols-1 content-start gap-2">
-        {events.map((event) => (
-          <SortableEventItem
-            key={event.id}
-            event={event}
-            activeTagId={activeTagId}
-            todayReasons={
-              today ? getTodayEventReasons(event, dayjs()) : undefined
-            }
-          />
-        ))}
-      </div>
+      <EventTimeline
+        events={events}
+        sortMode="user"
+        activeTagId={activeTagId}
+        sortable
+      />
     </SortableContext>
   )
 }
