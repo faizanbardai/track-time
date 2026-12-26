@@ -28,7 +28,7 @@ const saveTagId = (tagId: string) => {
   }
 }
 
-export const useActiveTag = (tags: Tag[]) => {
+export const useActiveTag = (tags: Tag[], tagsLoaded: boolean) => {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -76,6 +76,9 @@ export const useActiveTag = (tags: Tag[]) => {
       tags.find((tag) => tag.id === nextTagId)?.name,
     )
 
+    // Keep an unvalidated saved tag or URL while only the built-in views are available.
+    if (!tagsLoaded && nextTagId !== requestedTagId) return
+
     saveTagId(nextTagId)
 
     if (urlTagId !== null && urlTagId !== nextTagId) {
@@ -93,8 +96,10 @@ export const useActiveTag = (tags: Tag[]) => {
     optimisticTagId,
     pathname,
     replaceUrl,
+    requestedTagId,
     searchParams,
     tags,
+    tagsLoaded,
     urlTagId,
   ])
 

@@ -150,6 +150,19 @@ export const getEventDurationLabel = (event: Event) => {
     .join(' ')
 }
 
+export const formatEventDateTime = (
+  date: Dayjs,
+  dateOnly = false,
+  timeFormat: TimeFormat = '24h',
+) => {
+  const showTime = !dateOnly && (date.hour() !== 0 || date.minute() !== 0)
+  return date.format(
+    showTime
+      ? `DD MMM YYYY ${timeFormat === '12h' ? 'h:mm A' : 'HH:mm'}`
+      : 'DD MMM YYYY',
+  )
+}
+
 export const formatEventDate = (
   event: Event,
   end = false,
@@ -159,13 +172,8 @@ export const formatEventDate = (
   const value = end ? event.endDate! : event.datetime
   const zone = end ? event.endTimeZone : event.timeZone
   const date = zone && !event.dateOnly ? dayjs(value).tz(zone) : dayjs(value)
-  const showTime = !event.dateOnly && (date.hour() !== 0 || date.minute() !== 0)
   return (
-    date.format(
-      showTime
-        ? `DD MMM YYYY ${timeFormat === '12h' ? 'h:mm A' : 'HH:mm'}`
-        : 'DD MMM YYYY',
-    ) +
+    formatEventDateTime(date, event.dateOnly, timeFormat) +
     (zone && !event.dateOnly && zoneLabel !== ''
       ? ` (${zoneLabel ?? zone})`
       : '')

@@ -28,6 +28,14 @@ import {
   writeLocalStorage,
 } from '@/lib/browserStorage'
 
+const FALLBACK_ALL_TAG: Tag = {
+  id: ALL_TAG_ID,
+  name: 'All',
+  system: true,
+  createdAt: '',
+  updatedAt: '',
+}
+
 const UPCOMING_TAG: Tag = {
   id: UPCOMING_TAG_ID,
   name: 'Upcoming',
@@ -110,9 +118,9 @@ export const useListEvents = () => {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [tagLoadError, setTagLoadError] = useState<string | null>(null)
   const viewTags = useMemo(() => {
-    const [allTag, ...customTags] = tags
-    // Wait for the stored tags before validating the saved selection.
+    const allTag = tags[0] ?? (tagLoadError !== null ? FALLBACK_ALL_TAG : null)
     if (!allTag) return tags
 
     return [
@@ -120,14 +128,14 @@ export const useListEvents = () => {
       UPCOMING_TAG,
       ANNIVERSARY_TAG,
       ...(!todayLoaded || todayAvailable ? [TODAY_TAG] : []),
-      ...customTags,
+      ...tags.slice(1),
     ]
-  }, [tags, todayAvailable, todayLoaded])
+  }, [tags, tagLoadError, todayAvailable, todayLoaded])
   const {
     activeTagId,
     selectionReady,
     selectTag: persistActiveTag,
-  } = useActiveTag(viewTags)
+  } = useActiveTag(viewTags, tags.length > 0)
   const loadedEvents = eventsByTag[activeTagId] ?? EMPTY_EVENTS
   const activeTagLoaded = activeTagId in eventsByTag
   const hasLoadedAnyTag = Object.keys(eventsByTag).length > 0
@@ -162,11 +170,12 @@ export const useListEvents = () => {
     listTags()
       .then((loadedTags) => {
         setTags(loadedTags)
-        setLoadError(null)
+        setTagLoadError(null)
       })
-      .catch((err) => {
-        setLoadError(err.message)
-        setLoading(false)
+      .catch((error: unknown) => {
+        const detail =
+          error instanceof Error ? error.message : 'Unknown storage error'
+        setTagLoadError(`Unable to load tags: ${detail}`)
       })
       .finally(stopLoading)
   }, [dbError, dbReady, startLoading, stopLoading])
@@ -282,7 +291,9 @@ export const useListEvents = () => {
       !loadError &&
       (loading || !activeTagLoaded) &&
       hasLoadedAnyTag,
-    error: dbError ? `Local storage is unavailable: ${dbError}` : loadError,
+    error: dbError
+      ? `Local storage is unavailable: ${dbError}`
+      : (loadError ?? tagLoadError),
     tags: viewTags,
     selectTag,
     sortMode,

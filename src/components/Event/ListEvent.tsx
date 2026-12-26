@@ -1,6 +1,7 @@
 import { Counter } from '@/components/Counter'
 import {
   formatEventCardDate,
+  formatEventDateTime,
   getEventDurationLabel,
 } from '@/helpers/datetime/eventTiming'
 import { useEventListClock } from './EventListClock'
@@ -11,7 +12,7 @@ import dayjs, { Dayjs } from 'dayjs'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { memo, useMemo } from 'react'
-import { cacheEvent } from '@/helpers/indexedDB'
+import { ANNIVERSARY_TAG_ID, cacheEvent } from '@/helpers/indexedDB'
 import { useSettings } from '@/components/providers/settings'
 import type { TodayEventReasons } from '@/helpers/eventViews'
 
@@ -20,6 +21,7 @@ interface ListEventProps {
   now?: Dayjs
   liveCounter?: boolean
   activeTagId?: string
+  timelineDate?: number
   interactive?: boolean
   todayReasons?: TodayEventReasons
 }
@@ -33,6 +35,7 @@ const EventCard = ({
   now,
   liveCounter = false,
   activeTagId,
+  timelineDate,
   interactive = true,
   todayReasons,
 }: ListEventProps) => {
@@ -42,6 +45,23 @@ const EventCard = ({
     () => formatEventCardDate(event, undefined, timeFormat),
     [event, timeFormat],
   )
+  const displayTimelineDate = useMemo(() => {
+    if (timelineDate === undefined) return null
+    const date = dayjs(timelineDate)
+    if (activeTagId === ANNIVERSARY_TAG_ID) {
+      return `Next anniversary · ${formatEventDateTime(date, event.dateOnly, timeFormat)}`
+    }
+
+    if (
+      event.dateOnly ||
+      !event.timeZone ||
+      date.format('YYYY-MM-DD') === date.tz(event.timeZone).format('YYYY-MM-DD')
+    ) {
+      return null
+    }
+
+    return `Local start · ${formatEventDateTime(date, false, timeFormat)}`
+  }, [activeTagId, event.dateOnly, event.timeZone, timeFormat, timelineDate])
   const displayDuration = useMemo(() => getEventDurationLabel(event), [event])
   const displayTags = useMemo(
     () => event.tags.filter((tag) => !tag.system && tag.id !== activeTagId),
@@ -98,6 +118,7 @@ const EventCard = ({
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
           <div className="min-w-0 max-w-full flex-auto break-words text-xs leading-relaxed text-foreground/70 sm:text-sm">
             <p>{displayEventDatetime}</p>
+            {displayTimelineDate && <p>{displayTimelineDate}</p>}
             {displayDuration && (
               <p className="mt-0.5 sm:mt-1">Duration · {displayDuration}</p>
             )}

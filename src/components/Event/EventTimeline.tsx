@@ -96,6 +96,9 @@ export const EventTimeline = ({
                 now={now}
                 liveCounter={liveCounter}
                 activeTagId={activeTagId}
+                timelineDate={
+                  showTimelineDividers ? entry.date.valueOf() : undefined
+                }
               />
             )}
           </section>
