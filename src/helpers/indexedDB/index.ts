@@ -523,21 +523,3 @@ export const restoreDeletedEvent = async (
   clearCachedEvent(snapshot.event.id)
   notifyDataChanged()
 }
-
-export const reorderEventsInTag = async (
-  tagId: string,
-  eventIds: string[],
-): Promise<void> => {
-  const now = new Date().toISOString()
-
-  await db.transaction('rw', db.tagEventOrder, async () => {
-    await Promise.all(
-      eventIds.map((eventId, sortOrder) => {
-        return db.tagEventOrder.update(getTagEventOrderId(tagId, eventId), {
-          sortOrder,
-          updatedAt: now,
-        })
-      }),
-    )
-  })
-}

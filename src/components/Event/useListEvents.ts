@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -7,30 +6,20 @@ import {
   useSyncExternalStore,
 } from 'react'
 import {
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core'
-import {
   ALL_TAG_ID,
   ANNIVERSARY_TAG_ID,
   DATA_CHANGED_EVENT,
   listEventsByTag,
   listUpcomingEvents,
   listTags,
-  reorderEventsInTag,
   UPCOMING_TAG_ID,
   TODAY_TAG_ID,
 } from '../../helpers/indexedDB'
 import { EventWithTags, Tag } from '../../types/event'
 import { useIndexedDB } from '@/components/providers/indexedDB'
-import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useActiveTag } from '@/components/Event/useActiveTag'
 import { useEventListViewClock } from '@/components/Event/useEventListViewClock'
-import { getEventsForView, sortEventsByStartDate } from '@/helpers/eventViews'
+import { getEventsForView, type EventSortMode } from '@/helpers/eventViews'
 import { useLoadingActions } from '@/components/providers/loading'
 import { useTodayEvents } from './useTodayEvents'
 import {
@@ -38,6 +27,14 @@ import {
   subscribeToStorageKey,
   writeLocalStorage,
 } from '@/lib/browserStorage'
+
+const FALLBACK_ALL_TAG: Tag = {
+  id: ALL_TAG_ID,
+  name: 'All',
+  system: true,
+  createdAt: '',
+  updatedAt: '',
+}
 
 const UPCOMING_TAG: Tag = {
   id: UPCOMING_TAG_ID,
@@ -65,63 +62,42 @@ const TODAY_TAG: Tag = {
 
 const EMPTY_EVENTS: EventWithTags[] = []
 
-export type EventSortMode = 'user' | 'asc' | 'desc'
-
-const SORT_MODE_KEY = 'track-time:event-sort-mode:'
+const SORT_MODE_KEY = 'track-time:event-sort-mode'
+const LEGACY_ALL_SORT_MODE_KEY = `${SORT_MODE_KEY}:${ALL_TAG_ID}`
 const SORT_MODE_CHANGE_EVENT = 'track-time:event-sort-mode-change'
-const inMemorySortModes = new Map<string, EventSortMode>()
-const defaultSortMode = (tagId: string): EventSortMode =>
-  tagId === ALL_TAG_ID ||
-  tagId === UPCOMING_TAG_ID ||
-  tagId === ANNIVERSARY_TAG_ID ||
-  tagId === TODAY_TAG_ID
-    ? 'asc'
-    : 'user'
+let inMemorySortMode: EventSortMode | null = null
 
-const readSortMode = (tagId: string): EventSortMode => {
-  const inMemory = inMemorySortModes.get(tagId)
-  if (inMemory) return inMemory
-  if (typeof window === 'undefined') return defaultSortMode(tagId)
-  const value = readLocalStorage(`${SORT_MODE_KEY}${tagId}`)
-  if (value === 'asc' || value === 'desc' || value === 'user') return value
-  return defaultSortMode(tagId)
+const readSortMode = (): EventSortMode => {
+  if (inMemorySortMode) return inMemorySortMode
+  const saved =
+    readLocalStorage(SORT_MODE_KEY) ??
+    readLocalStorage(LEGACY_ALL_SORT_MODE_KEY)
+  return saved === 'desc' ? 'desc' : 'asc'
 }
 
-const subscribeToSortMode = (
-  tagId: string,
-  onChange: () => void,
-): (() => void) => {
-  const key = `${SORT_MODE_KEY}${tagId}`
-  const unsubscribeStorage = subscribeToStorageKey(key, (event) => {
-    if (event.key === null) inMemorySortModes.clear()
-    else inMemorySortModes.delete(tagId)
+const getServerSortMode = (): EventSortMode => 'asc'
+
+const subscribeToSortMode = (onChange: () => void) => {
+  const unsubscribeStorage = subscribeToStorageKey(SORT_MODE_KEY, () => {
+    inMemorySortMode = null
     onChange()
   })
-  const handleSameTabChange = (event: Event) => {
-    if ((event as CustomEvent<string>).detail === tagId) onChange()
-  }
-  window.addEventListener(SORT_MODE_CHANGE_EVENT, handleSameTabChange)
+  window.addEventListener(SORT_MODE_CHANGE_EVENT, onChange)
   return () => {
     unsubscribeStorage()
-    window.removeEventListener(SORT_MODE_CHANGE_EVENT, handleSameTabChange)
+    window.removeEventListener(SORT_MODE_CHANGE_EVENT, onChange)
   }
 }
 
-const useSortMode = (tagId: string) => {
-  const subscribe = useCallback(
-    (onChange: () => void) => subscribeToSortMode(tagId, onChange),
-    [tagId],
-  )
-  const getSnapshot = useCallback(() => readSortMode(tagId), [tagId])
-  const getServerSnapshot = useCallback(() => defaultSortMode(tagId), [tagId])
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+const toggleSortMode = () => {
+  const next = readSortMode() === 'asc' ? 'desc' : 'asc'
+  inMemorySortMode = writeLocalStorage(SORT_MODE_KEY, next) ? null : next
+  window.dispatchEvent(new Event(SORT_MODE_CHANGE_EVENT))
 }
 
 const listEventsForTag = (tagId: string) => {
   if (tagId === UPCOMING_TAG_ID) return listUpcomingEvents()
-  const sourceTagId = tagId === ANNIVERSARY_TAG_ID ? ALL_TAG_ID : tagId
-  const events = listEventsByTag(sourceTagId)
-  return tagId === ALL_TAG_ID ? events.then(sortEventsByStartDate) : events
+  return listEventsByTag(tagId === ANNIVERSARY_TAG_ID ? ALL_TAG_ID : tagId)
 }
 
 export const useListEvents = () => {
@@ -142,29 +118,40 @@ export const useListEvents = () => {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const viewTags = useMemo(
-    () => [
-      ...tags.slice(0, 1),
+  const [tagLoadError, setTagLoadError] = useState<string | null>(null)
+  const viewTags = useMemo(() => {
+    const allTag = tags[0] ?? (tagLoadError !== null ? FALLBACK_ALL_TAG : null)
+    if (!allTag) return tags
+
+    return [
+      allTag,
       UPCOMING_TAG,
       ANNIVERSARY_TAG,
       ...(!todayLoaded || todayAvailable ? [TODAY_TAG] : []),
       ...tags.slice(1),
-    ],
-    [tags, todayAvailable, todayLoaded],
-  )
+    ]
+  }, [tags, tagLoadError, todayAvailable, todayLoaded])
   const {
     activeTagId,
     selectionReady,
     selectTag: persistActiveTag,
-  } = useActiveTag(viewTags)
+  } = useActiveTag(viewTags, tags.length > 0)
   const loadedEvents = eventsByTag[activeTagId] ?? EMPTY_EVENTS
   const activeTagLoaded = activeTagId in eventsByTag
   const hasLoadedAnyTag = Object.keys(eventsByTag).length > 0
-  const sortMode = useSortMode(activeTagId)
+  const sortMode = useSyncExternalStore(
+    subscribeToSortMode,
+    readSortMode,
+    getServerSortMode,
+  )
   const upcoming = activeTagId === UPCOMING_TAG_ID
   const anniversary = activeTagId === ANNIVERSARY_TAG_ID
   const today = activeTagId === TODAY_TAG_ID
-  const viewNow = useEventListViewClock(loadedEvents, { upcoming, anniversary })
+  const viewNow = useEventListViewClock(loadedEvents, {
+    upcoming,
+    anniversary,
+    trackDay: !anniversary && !today,
+  })
   const events = useMemo(
     () =>
       getEventsForView(
@@ -183,11 +170,12 @@ export const useListEvents = () => {
     listTags()
       .then((loadedTags) => {
         setTags(loadedTags)
-        setLoadError(null)
+        setTagLoadError(null)
       })
-      .catch((err) => {
-        setLoadError(err.message)
-        setLoading(false)
+      .catch((error: unknown) => {
+        const detail =
+          error instanceof Error ? error.message : 'Unknown storage error'
+        setTagLoadError(`Unable to load tags: ${detail}`)
       })
       .finally(stopLoading)
   }, [dbError, dbReady, startLoading, stopLoading])
@@ -286,77 +274,12 @@ export const useListEvents = () => {
     persistActiveTag(tagId)
   }
 
-  const toggleSortMode = () => {
-    const current = sortMode
-    const next: EventSortMode =
-      activeTagId === ALL_TAG_ID ||
-      activeTagId === UPCOMING_TAG_ID ||
-      activeTagId === ANNIVERSARY_TAG_ID ||
-      activeTagId === TODAY_TAG_ID
-        ? current === 'asc'
-          ? 'desc'
-          : 'asc'
-        : current === 'user'
-          ? 'asc'
-          : current === 'asc'
-            ? 'desc'
-            : 'user'
-    if (writeLocalStorage(`${SORT_MODE_KEY}${activeTagId}`, next)) {
-      inMemorySortModes.delete(activeTagId)
-    } else {
-      inMemorySortModes.set(activeTagId, next)
-    }
-    window.dispatchEvent(
-      new CustomEvent(SORT_MODE_CHANGE_EVENT, { detail: activeTagId }),
-    )
-  }
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, {
-      activationConstraint: {
-        distance: 4,
-      },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: 300,
-        tolerance: 8,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  )
-
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event
-    if (!over || active.id === over.id) return
-
-    const oldIndex = events.findIndex((e) => String(e.id) === active.id)
-    const newIndex = events.findIndex((e) => String(e.id) === over.id)
-    if (oldIndex === -1 || newIndex === -1) return
-
-    setEventsByTag((eventsByTag) => {
-      const items = eventsByTag[activeTagId] ?? []
-      const ordered = arrayMove(items, oldIndex, newIndex)
-      const nextEventsByTag = { ...eventsByTag, [activeTagId]: ordered }
-      eventsByTagRef.current = nextEventsByTag
-      reorderEventsInTag(
-        activeTagId,
-        ordered.map((e) => e.id),
-      ).catch((err) => {
-        setLoadError(err.message)
-      })
-      return nextEventsByTag
-    })
-  }
-
   return {
     activeTagId,
-    today,
     todayAvailable,
     todayError,
     events,
+    viewNow,
     eventsByTag,
     initialLoading:
       !dbError &&
@@ -368,19 +291,12 @@ export const useListEvents = () => {
       !loadError &&
       (loading || !activeTagLoaded) &&
       hasLoadedAnyTag,
-    error: dbError ? `Local storage is unavailable: ${dbError}` : loadError,
-    sensors,
+    error: dbError
+      ? `Local storage is unavailable: ${dbError}`
+      : (loadError ?? tagLoadError),
     tags: viewTags,
     selectTag,
-    canReorder:
-      activeTagId !== ALL_TAG_ID &&
-      activeTagId !== UPCOMING_TAG_ID &&
-      activeTagId !== ANNIVERSARY_TAG_ID &&
-      activeTagId !== TODAY_TAG_ID &&
-      sortMode === 'user',
-    handleDragEnd,
     sortMode,
-    getSortMode: readSortMode,
     toggleSortMode,
   }
 }

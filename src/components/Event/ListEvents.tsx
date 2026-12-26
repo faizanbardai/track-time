@@ -1,9 +1,6 @@
 'use client'
 
-import { DndContext, closestCenter } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import dayjs from 'dayjs'
-import { SortableEventItem } from './SortableEventItem'
+import dayjs, { type Dayjs } from 'dayjs'
 import { MemoizedListEvent } from '@/components/Event/ListEvent'
 import { EventListClock } from '@/components/Event/EventListClock'
 import { useEventListViewClock } from '@/components/Event/useEventListViewClock'
@@ -18,10 +15,15 @@ import {
   TODAY_TAG_ID,
 } from '@/helpers/indexedDB'
 import type { EventWithTags } from '@/types/event'
-import { getEventsForView, getTodayEventReasons } from '@/helpers/eventViews'
+import {
+  getEventsForView,
+  getTodayEventReasons,
+  type EventSortMode,
+} from '@/helpers/eventViews'
 import { cn } from '@/lib/utils'
 import { useEffect, useMemo, useState } from 'react'
 import { shouldRefreshSwipePreview } from './swipePreview'
+import { EventTimeline } from './EventTimeline'
 
 export const PreviewPanel = ({
   events: sourceEvents,
@@ -32,7 +34,7 @@ export const PreviewPanel = ({
   events: EventWithTags[]
   isSettling?: boolean
   activeTagId?: string
-  sortMode?: 'user' | 'asc' | 'desc'
+  sortMode?: EventSortMode
 }) => {
   const [events, setEvents] = useState(sourceEvents)
   useEffect(() => {
@@ -44,8 +46,12 @@ export const PreviewPanel = ({
   const upcoming = activeTagId === UPCOMING_TAG_ID
   const anniversary = activeTagId === ANNIVERSARY_TAG_ID
   const today = activeTagId === TODAY_TAG_ID
-  const viewNow = useEventListViewClock(events, { upcoming, anniversary })
-  const previewNow = viewNow
+  const showTimeline = activeTagId !== undefined && !today
+  const viewNow = useEventListViewClock(events, {
+    upcoming,
+    anniversary,
+    trackDay: showTimeline && !anniversary,
+  })
 
   const visibleEvents = useMemo(
     () =>
@@ -53,16 +59,23 @@ export const PreviewPanel = ({
     [anniversary, events, sortMode, upcoming, viewNow],
   )
 
-  return (
+  return showTimeline ? (
+    <EventTimeline
+      events={visibleEvents}
+      now={viewNow}
+      sortMode={sortMode}
+      activeTagId={activeTagId}
+    />
+  ) : (
     <div className="grid min-h-full content-start gap-2">
       {visibleEvents.map((event) => (
         <MemoizedListEvent
           key={event.id}
           event={event}
-          now={previewNow}
+          now={viewNow}
           activeTagId={activeTagId}
           todayReasons={
-            today ? getTodayEventReasons(event, previewNow) : undefined
+            today ? getTodayEventReasons(event, viewNow) : undefined
           }
         />
       ))}
@@ -79,23 +92,18 @@ export const ListEvents = () => {
 }
 
 const ListEventsContent = () => {
-  const [isSorting, setIsSorting] = useState(false)
   const {
     activeTagId,
-    today,
     todayAvailable,
     todayError,
     initialLoading,
     tagLoading,
     events,
+    viewNow,
     eventsByTag,
-    sensors,
     tags,
     selectTag,
-    handleDragEnd,
-    canReorder,
     sortMode,
-    getSortMode,
     toggleSortMode,
     error,
   } = useListEvents()
@@ -109,7 +117,7 @@ const ListEventsContent = () => {
 
   return (
     <div
-      className={cn('grid min-w-0 grid-rows-[1fr]', !isEmptyAllView && 'pb-40')}
+      className={cn('grid min-w-0 grid-rows-[1fr]', !isEmptyAllView && 'pb-56')}
       aria-busy={tagLoading}
     >
       {(error || todayError) && (
@@ -126,7 +134,6 @@ const ListEventsContent = () => {
           .filter(({ id }) => id !== TODAY_TAG_ID || todayAvailable)
           .map(({ id }) => id)}
         onSelect={selectTag}
-        disabled={isSorting}
         testId="tag-swipe-surface"
         renderPanel={(tagId, active, isSettling) =>
           !active ? (
@@ -134,7 +141,7 @@ const ListEventsContent = () => {
               events={eventsByTag[tagId] ?? []}
               activeTagId={tagId}
               isSettling={isSettling}
-              sortMode={getSortMode(tagId)}
+              sortMode={sortMode}
             />
           ) : isEmptyAllView ? (
             <EmptyEvents />
@@ -143,28 +150,12 @@ const ListEventsContent = () => {
               No anniversaries yet. Enable “Show progress to next anniversary”
               on an event to see it here.
             </p>
-          ) : canReorder ? (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragStart={() => setIsSorting(true)}
-              onDragCancel={() => setIsSorting(false)}
-              onDragEnd={(event) => {
-                setIsSorting(false)
-                void handleDragEnd(event)
-              }}
-            >
-              <ActiveEventList
-                events={events}
-                activeTagId={activeTagId}
-                today={today}
-              />
-            </DndContext>
           ) : (
             <StaticEventList
               events={events}
+              viewNow={viewNow}
               activeTagId={activeTagId}
-              today={today}
+              sortMode={sortMode}
             />
           )
         }
@@ -187,13 +178,27 @@ const ListEventsContent = () => {
 
 const StaticEventList = ({
   events,
+  viewNow,
   activeTagId,
-  today = false,
+  sortMode,
 }: {
   events: EventWithTags[]
+  viewNow: Dayjs
   activeTagId: string
-  today?: boolean
+  sortMode: EventSortMode
 }) => {
+  if (activeTagId !== TODAY_TAG_ID) {
+    return (
+      <EventTimeline
+        events={events}
+        now={viewNow}
+        sortMode={sortMode}
+        activeTagId={activeTagId}
+        liveCounter
+      />
+    )
+  }
+
   return (
     <div className="grid min-h-full grid-cols-1 content-start gap-2">
       {events.map((event) => (
@@ -202,41 +207,9 @@ const StaticEventList = ({
           event={event}
           liveCounter
           activeTagId={activeTagId}
-          todayReasons={
-            today ? getTodayEventReasons(event, dayjs()) : undefined
-          }
+          todayReasons={getTodayEventReasons(event, dayjs())}
         />
       ))}
     </div>
-  )
-}
-
-const ActiveEventList = ({
-  events,
-  activeTagId,
-  today = false,
-}: {
-  events: EventWithTags[]
-  activeTagId: string
-  today?: boolean
-}) => {
-  return (
-    <SortableContext
-      items={events.map((event) => String(event.id))}
-      strategy={verticalListSortingStrategy}
-    >
-      <div className="grid min-h-full grid-cols-1 content-start gap-2">
-        {events.map((event) => (
-          <SortableEventItem
-            key={event.id}
-            event={event}
-            activeTagId={activeTagId}
-            todayReasons={
-              today ? getTodayEventReasons(event, dayjs()) : undefined
-            }
-          />
-        ))}
-      </div>
-    </SortableContext>
   )
 }

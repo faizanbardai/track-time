@@ -18,7 +18,7 @@ const EDGE_RESISTANCE = 0.18
 const SETTLE_DURATION = 260
 const CLICK_SUPPRESSION_DURATION = 500
 const INTERACTIVE_TARGET_SELECTOR =
-  'a, button, input, label, select, textarea, [role="button"]:not([data-swipe-navigation-drag-surface]), [data-swipe-navigation-ignore]'
+  'a, button, input, label, select, textarea, [role="button"], [data-swipe-navigation-ignore]'
 
 type SwipeDirection = 'next' | 'previous'
 

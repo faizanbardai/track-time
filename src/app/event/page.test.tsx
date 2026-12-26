@@ -100,7 +100,7 @@ describe('Event bottom bar', () => {
           <EventBottomBar
             activeTagId={value}
             tags={tags}
-            sortMode={value === tag.id ? 'user' : 'asc'}
+            sortMode="asc"
             onSelectTag={select}
             onToggleSort={vi.fn()}
           />
