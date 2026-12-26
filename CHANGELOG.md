@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.10.0...track-time-v0.11.0) (2026-12-26)
+
+
+### Features
+
+* add EventTimeline  ([#102](https://github.com/faizanbardai/track-time/issues/102)) ([2e1047e](https://github.com/faizanbardai/track-time/commit/2e1047e335c1a17d690283f8d981c0377ec131c6))
+
 ## [0.10.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.9.0...track-time-v0.10.0) (2026-12-03)
 
 
