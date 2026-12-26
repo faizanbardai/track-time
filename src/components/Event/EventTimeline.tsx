@@ -1,61 +1,51 @@
-'use client'
-
 import dayjs, { type Dayjs } from 'dayjs'
-import utc from 'dayjs/plugin/utc'
-import timezone from 'dayjs/plugin/timezone'
 import { MemoizedListEvent } from '@/components/Event/ListEvent'
-import { SortableEventItem } from '@/components/Event/SortableEventItem'
-import { useEventListClock } from '@/components/Event/EventListClock'
 import { useSettings } from '@/components/providers/settings'
-import { isUpcomingOrOngoingEvent } from '@/helpers/eventViews'
+import { getNextAnniversaryOccurrence } from '@/helpers/datetime/anniversary'
+import type { EventSortMode } from '@/helpers/eventViews'
+import { ANNIVERSARY_TAG_ID } from '@/helpers/indexedDB'
 import type { EventWithTags } from '@/types/event'
 
-dayjs.extend(utc)
-dayjs.extend(timezone)
-
-type TimelineEntry = { type: 'event'; event: EventWithTags } | { type: 'today' }
-
-const getEventDate = (event: EventWithTags) =>
-  !event.dateOnly && event.timeZone
-    ? dayjs(event.datetime).tz(event.timeZone)
-    : dayjs(event.datetime)
-
-const getEntryYear = (entry: TimelineEntry, now: Dayjs) =>
-  entry.type === 'today'
-    ? now.format('YYYY')
-    : getEventDate(entry.event).format('YYYY')
+type TimelineEntry =
+  | { type: 'event'; event: EventWithTags; date: Dayjs }
+  | { type: 'today'; date: Dayjs }
 
 type EventTimelineProps = {
   events: EventWithTags[]
-  sortMode: 'user' | 'asc' | 'desc'
-  activeTagId?: string
-  sortable?: boolean
+  now: Dayjs
+  sortMode: EventSortMode
+  activeTagId: string
+  liveCounter?: boolean
 }
 
 export const EventTimeline = ({
   events,
+  now,
   sortMode,
   activeTagId,
-  sortable = false,
+  liveCounter = false,
 }: EventTimelineProps) => {
-  const now = useEventListClock() ?? dayjs()
   const { showTimelineDividers } = useSettings()
-  const descending = sortMode === 'desc'
-  const todayIndex = events.findIndex((event) =>
-    descending
-      ? !isUpcomingOrOngoingEvent(event, now)
-      : isUpcomingOrOngoingEvent(event, now),
-  )
-  const eventEntries: TimelineEntry[] = events.map((event) => ({
-    type: 'event',
+  const eventEntries = events.map((event) => ({
+    type: 'event' as const,
     event,
+    // Keep headings on the same local calendar as Today.
+    date:
+      activeTagId === ANNIVERSARY_TAG_ID
+        ? dayjs(getNextAnniversaryOccurrence(event, now).valueOf())
+        : dayjs(event.datetime),
   }))
-  const markerIndex = todayIndex === -1 ? events.length : todayIndex
-  const entries =
-    showTimelineDividers && events.length > 0
+  const startOfToday = now.startOf('day')
+  const markerIndex = eventEntries.findIndex(({ date }) =>
+    sortMode === 'desc'
+      ? date.isBefore(startOfToday)
+      : !date.isBefore(startOfToday),
+  )
+  const entries: TimelineEntry[] =
+    showTimelineDividers && markerIndex > 0
       ? [
           ...eventEntries.slice(0, markerIndex),
-          { type: 'today' as const },
+          { type: 'today', date: startOfToday },
           ...eventEntries.slice(markerIndex),
         ]
       : eventEntries
@@ -63,11 +53,11 @@ export const EventTimeline = ({
   return (
     <div className="grid min-h-full grid-cols-1 content-start gap-3 pb-2">
       {entries.map((entry, index) => {
-        const year = getEntryYear(entry, now)
-        const previousEntry = entries[index - 1]
+        const year = entry.date.year()
         const showHeading =
           showTimelineDividers &&
-          (!previousEntry || getEntryYear(previousEntry, now) !== year)
+          entries[index - 1]?.date.year() !== year &&
+          (entry.type === 'event' || entries[index + 1]?.date.year() === year)
 
         return (
           <section
@@ -80,7 +70,7 @@ export const EventTimeline = ({
                   className="h-px flex-1 bg-muted-foreground/40"
                 />
                 <span className="text-base font-semibold text-foreground/85">
-                  {year}
+                  {entry.date.format('YYYY')}
                 </span>
                 <span
                   aria-hidden="true"
@@ -94,21 +84,17 @@ export const EventTimeline = ({
                   aria-hidden="true"
                   className="h-px flex-1 bg-muted-foreground/40"
                 />
-                <span>Today · {now.format('D MMM YYYY')}</span>
+                <span>Today · {entry.date.format('D MMM YYYY')}</span>
                 <span
                   aria-hidden="true"
                   className="h-px flex-1 bg-muted-foreground/40"
                 />
               </div>
-            ) : sortable && activeTagId ? (
-              <SortableEventItem
-                event={entry.event}
-                activeTagId={activeTagId}
-              />
             ) : (
               <MemoizedListEvent
                 event={entry.event}
-                liveCounter
+                now={now}
+                liveCounter={liveCounter}
                 activeTagId={activeTagId}
               />
             )}

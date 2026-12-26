@@ -10,6 +10,8 @@ export type TodayEventReasons = {
   endDate: boolean
 }
 
+export type EventSortMode = 'asc' | 'desc'
+
 export const getTodayEventReasons = (
   event: Event,
   now: Dayjs,
@@ -66,7 +68,7 @@ export const filterUpcomingEvents = (events: EventWithTags[], now: Dayjs) =>
 
 export const sortEventsByStartDate = <T extends Pick<Event, 'datetime'>>(
   events: T[],
-  direction: 'asc' | 'desc' = 'asc',
+  direction: EventSortMode = 'asc',
 ) =>
   [...events].sort(
     (a, b) =>
@@ -77,7 +79,7 @@ export const sortEventsByStartDate = <T extends Pick<Event, 'datetime'>>(
 export const sortEventsByNextAnniversary = (
   events: EventWithTags[],
   now: Dayjs,
-  direction: 'asc' | 'desc' = 'asc',
+  direction: EventSortMode = 'asc',
 ) =>
   events
     .filter(hasAnniversaryEnabled)
@@ -103,22 +105,14 @@ export const getEventsForView = (
   }: {
     upcoming?: boolean
     anniversary?: boolean
-    sortMode: 'user' | 'asc' | 'desc'
+    sortMode: EventSortMode
   },
   now: Dayjs,
 ) => {
   const filteredEvents = upcoming ? filterUpcomingEvents(events, now) : events
 
-  if (anniversary) {
-    return sortEventsByNextAnniversary(
-      filteredEvents,
-      now,
-      sortMode === 'desc' ? 'desc' : 'asc',
-    )
-  }
-
-  return sortMode === 'user'
-    ? filteredEvents
+  return anniversary
+    ? sortEventsByNextAnniversary(filteredEvents, now, sortMode)
     : sortEventsByStartDate(filteredEvents, sortMode)
 }
 

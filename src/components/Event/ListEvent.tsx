@@ -19,7 +19,6 @@ interface ListEventProps {
   event: EventWithTags
   now?: Dayjs
   liveCounter?: boolean
-  draggable?: boolean
   activeTagId?: string
   interactive?: boolean
   todayReasons?: TodayEventReasons
@@ -33,7 +32,6 @@ const EventCard = ({
   event,
   now,
   liveCounter = false,
-  draggable = false,
   activeTagId,
   interactive = true,
   todayReasons,
@@ -70,11 +68,7 @@ const EventCard = ({
     <Card
       className={cn(
         'relative gap-0 overflow-hidden py-0 transition-colors hover:border-primary/30 hover:bg-accent',
-        draggable
-          ? 'cursor-grab select-none active:cursor-grabbing'
-          : interactive
-            ? 'cursor-pointer'
-            : 'hover:border-border hover:bg-card',
+        interactive ? 'cursor-pointer' : 'hover:border-border hover:bg-card',
       )}
       onClick={interactive ? handleClick : undefined}
       onMouseEnter={interactive ? prefetchEvent : undefined}

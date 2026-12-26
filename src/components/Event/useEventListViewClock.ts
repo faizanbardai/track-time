@@ -8,7 +8,8 @@ export const useEventListViewClock = (
   {
     upcoming = false,
     anniversary = false,
-  }: { upcoming?: boolean; anniversary?: boolean },
+    trackDay = false,
+  }: { upcoming?: boolean; anniversary?: boolean; trackDay?: boolean },
 ) => {
   const [transitionVersion, setTransitionVersion] = useState(0)
   const [now, setNow] = useState(() => dayjs())
@@ -19,11 +20,19 @@ export const useEventListViewClock = (
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setNow(current)
 
-    const nextTransition = getNextEventViewTransition(
+    const nextEventTransition = getNextEventViewTransition(
       events,
       { upcoming, anniversary },
       current,
     )
+    const nextDay =
+      trackDay && events.length > 0
+        ? current.add(1, 'day').startOf('day')
+        : null
+    const nextTransition =
+      nextDay && (!nextEventTransition || nextDay.isBefore(nextEventTransition))
+        ? nextDay
+        : nextEventTransition
     if (!nextTransition) return
 
     const delay = Math.min(
@@ -35,7 +44,7 @@ export const useEventListViewClock = (
     }, delay)
 
     return () => clearTimeout(timeout)
-  }, [anniversary, events, transitionVersion, upcoming])
+  }, [anniversary, events, trackDay, transitionVersion, upcoming])
 
   return now
 }

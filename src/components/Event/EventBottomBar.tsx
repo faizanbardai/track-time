@@ -8,7 +8,6 @@ import {
 } from 'react'
 import {
   ArrowDownWideNarrow,
-  ArrowDownUp,
   ArrowUpWideNarrow,
   CakeSlice,
   CalendarCheck2,
@@ -25,7 +24,7 @@ import {
 } from '@/helpers/indexedDB'
 import { Button } from '@/components/ui/button'
 import type { Tag } from '@/types/event'
-import type { EventSortMode } from '@/components/Event/useListEvents'
+import type { EventSortMode } from '@/helpers/eventViews'
 import { useActiveTagPeek } from '@/components/Event/useActiveTagPeek'
 import { cn } from '@/lib/utils'
 import { BottomBar } from '@/components/ui/BottomBar'
@@ -161,21 +160,12 @@ export const EventBottomBar = ({
   }
 
   const sortDescription =
-    sortMode === 'user'
-      ? 'user order'
-      : sortMode === 'asc'
-        ? activeTagId === ANNIVERSARY_TAG_ID
-          ? 'closest anniversary first'
-          : 'ascending by start date'
-        : activeTagId === ANNIVERSARY_TAG_ID
-          ? 'farthest anniversary first'
-          : 'descending by start date'
-  const SortIcon =
-    sortMode === 'asc'
-      ? ArrowUpWideNarrow
-      : sortMode === 'desc'
-        ? ArrowDownWideNarrow
-        : ArrowDownUp
+    activeTagId === ANNIVERSARY_TAG_ID
+      ? sortMode === 'asc'
+        ? 'closest anniversary first'
+        : 'farthest anniversary first'
+      : `${sortMode === 'asc' ? 'ascending' : 'descending'} by start date`
+  const SortIcon = sortMode === 'asc' ? ArrowUpWideNarrow : ArrowDownWideNarrow
 
   return (
     <BottomBar className="max-w-[1184px]">
