@@ -13,21 +13,21 @@ interface ToastAction {
   label: string
   onClick: () => void | Promise<void>
   keepLoading?: boolean
-  dismissible?: boolean
 }
 
-interface ToastData {
-  message: string
+interface ToastOptions {
   action?: ToastAction
+  dismissible?: boolean
+  durationMs?: number
+}
+
+interface ToastData extends ToastOptions {
+  message: string
   durationMs: number
 }
 
 interface ToastContextValue {
-  showToast: (
-    message: string,
-    action?: ToastAction,
-    durationMs?: number,
-  ) => void
+  showToast: (message: string, options?: ToastOptions) => void
 }
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined)
@@ -57,6 +57,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setToast({
       message: 'Event deleted',
+      dismissible: true,
       durationMs: Math.min(
         DEFAULT_TOAST_DURATION,
         pending.expiresAt - Date.now(),
@@ -64,12 +65,12 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
       action: {
         label: 'Undo',
         keepLoading: true,
-        dismissible: true,
         onClick: async () => {
           try {
             await restoreDeletedEvent(pending.snapshot)
             setToast({
               message: 'Event restored',
+              dismissible: true,
               durationMs: DEFAULT_TOAST_DURATION,
             })
           } catch {
@@ -85,12 +86,11 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
 
   const showToast = (
     message: string,
-    action?: ToastAction,
-    durationMs = DEFAULT_TOAST_DURATION,
+    { durationMs = DEFAULT_TOAST_DURATION, ...options }: ToastOptions = {},
   ) =>
     setToast({
+      ...options,
       message,
-      action,
       durationMs,
     })
 
@@ -101,27 +101,29 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
         <div className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-50 h-14 w-[calc(100%-1rem)] max-w-[1184px] -translate-x-1/2 overflow-hidden rounded-full border bg-background/95 p-1 text-sm shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/85">
           <div className="flex h-full items-center justify-between gap-2 px-3">
             <span role="status">{toast.message}</span>
-            {toast.action && (
+            {(toast.action || toast.dismissible) && (
               <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  type="button"
-                  variant="link"
-                  className="h-11 px-2"
-                  onClick={async () => {
-                    const action = toast.action
-                    if (!action) return
-                    setActionPending(action.keepLoading === true)
-                    setToast(null)
-                    try {
-                      await action.onClick()
-                    } finally {
-                      setActionPending(false)
-                    }
-                  }}
-                >
-                  {toast.action.label}
-                </Button>
-                {toast.action.dismissible && (
+                {toast.action && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-11 px-2"
+                    onClick={async () => {
+                      const action = toast.action
+                      if (!action) return
+                      setActionPending(action.keepLoading === true)
+                      setToast(null)
+                      try {
+                        await action.onClick()
+                      } finally {
+                        setActionPending(false)
+                      }
+                    }}
+                  >
+                    {toast.action.label}
+                  </Button>
+                )}
+                {toast.dismissible && (
                   <Button
                     type="button"
                     variant="ghost"

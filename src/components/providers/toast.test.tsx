@@ -26,16 +26,15 @@ const ToastTrigger = ({
     <button
       type="button"
       onClick={() =>
-        showToast(
-          'Event deleted',
-          {
+        showToast('Event deleted', {
+          dismissible: true,
+          durationMs: 5000,
+          action: {
             label: 'Undo',
             keepLoading,
-            dismissible: true,
             onClick: onUndo,
           },
-          5000,
-        )
+        })
       }
     >
       Show toast
@@ -138,9 +137,11 @@ describe('ToastProvider', () => {
           type="button"
           onClick={() =>
             showToast('Event deleted', {
-              label: 'Undo',
-              keepLoading: true,
-              onClick: () => action,
+              action: {
+                label: 'Undo',
+                keepLoading: true,
+                onClick: () => action,
+              },
             })
           }
         >
@@ -168,21 +169,38 @@ describe('ToastProvider', () => {
     expect(isGlobalLoading()).toBe(false)
   })
 
-  it('restores a pending offline delete after navigation', async () => {
-    restoreDeletedEventMock.mockResolvedValue(undefined)
-    storePendingDeleteUndo(deletedEvent, Date.now() + 5000)
+  it.each(['dismissed', 'expired'])(
+    'restores an offline deletion and clears the success notification when %s',
+    async (end) => {
+      restoreDeletedEventMock.mockResolvedValue(undefined)
+      storePendingDeleteUndo(deletedEvent, Date.now() + 5000)
 
-    renderToast()
+      renderToast()
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-      await Promise.resolve()
-    })
-    expect(restoreDeletedEventMock).toHaveBeenCalledWith(deletedEvent)
-    expect(screen.getByText('Event restored').textContent).toBe(
-      'Event restored',
-    )
-  })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      })
+      expect(restoreDeletedEventMock).toHaveBeenCalledWith(deletedEvent)
+      expect(screen.getByText('Event restored')).toBeTruthy()
+
+      if (end === 'dismissed') {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Dismiss notification' }),
+        )
+      } else {
+        act(() => {
+          vi.advanceTimersByTime(4999)
+        })
+        expect(screen.getByText('Event restored')).toBeTruthy()
+        act(() => {
+          vi.advanceTimersByTime(1)
+        })
+      }
+
+      expect(screen.queryByText('Event restored')).toBeNull()
+      expect(restoreDeletedEventMock).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('dismisses the offline delete notification after navigation', () => {
     storePendingDeleteUndo(deletedEvent, Date.now() + 5000)
