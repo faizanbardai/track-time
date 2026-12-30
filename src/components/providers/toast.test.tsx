@@ -202,6 +202,25 @@ describe('ToastProvider', () => {
     },
   )
 
+  it('dismisses the error notification after an offline restore fails', async () => {
+    restoreDeletedEventMock.mockRejectedValueOnce(new Error('Restore failed'))
+    storePendingDeleteUndo(deletedEvent, Date.now() + 5000)
+    renderToast()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    })
+    expect(screen.getByText('Unable to restore event')).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dismiss notification' }),
+    )
+
+    expect(screen.queryByText('Unable to restore event')).toBeNull()
+    expect(isGlobalLoading()).toBe(false)
+    expect(restoreDeletedEventMock).toHaveBeenCalledTimes(1)
+  })
+
   it('dismisses the offline delete notification after navigation', () => {
     storePendingDeleteUndo(deletedEvent, Date.now() + 5000)
     const { unmount } = renderToast()

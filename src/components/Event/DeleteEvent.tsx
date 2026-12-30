@@ -48,7 +48,7 @@ const DeleteEvent = ({ eventId, eventTitle }: DeleteEventProps) => {
                 await restoreDeletedEvent(snapshot)
                 showToast('Event restored', { dismissible: true })
               } catch {
-                showToast('Unable to restore event')
+                showToast('Unable to restore event', { dismissible: true })
               }
             },
           },

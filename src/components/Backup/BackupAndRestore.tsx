@@ -183,7 +183,7 @@ export const BackupAndRestore = () => {
       setSummary(null)
       setSelectedFile(null)
       setFileContents(null)
-      showToast('Backup restored successfully')
+      showToast('Backup restored successfully', { dismissible: true })
       fileReadId.current += 1
       if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (error) {

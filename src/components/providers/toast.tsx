@@ -76,6 +76,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
           } catch {
             setToast({
               message: 'Unable to restore event',
+              dismissible: true,
               durationMs: DEFAULT_TOAST_DURATION,
             })
           }
@@ -98,9 +99,11 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {toast && (
-        <div className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-50 h-14 w-[calc(100%-1rem)] max-w-[1184px] -translate-x-1/2 overflow-hidden rounded-full border bg-background/95 p-1 text-sm shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <div className="flex h-full items-center justify-between gap-2 px-3">
-            <span role="status">{toast.message}</span>
+        <div className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex min-h-14 w-[calc(100%-1rem)] max-w-[1184px] -translate-x-1/2 items-center overflow-hidden rounded-[1.75rem] border bg-background/95 p-1 text-sm shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/85">
+          <div className="flex w-full items-center justify-between gap-2 px-3">
+            <span role="status" className="min-w-0 wrap-anywhere">
+              {toast.message}
+            </span>
             {(toast.action || toast.dismissible) && (
               <div className="flex shrink-0 items-center gap-1">
                 {toast.action && (
