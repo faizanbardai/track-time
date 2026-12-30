@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLoadingActions } from '@/components/providers/loading'
 import { restoreDeletedEvent } from '@/helpers/indexedDB'
@@ -12,6 +13,7 @@ interface ToastAction {
   label: string
   onClick: () => void | Promise<void>
   keepLoading?: boolean
+  dismissible?: boolean
 }
 
 interface ToastData {
@@ -62,6 +64,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
       action: {
         label: 'Undo',
         keepLoading: true,
+        dismissible: true,
         onClick: async () => {
           try {
             await restoreDeletedEvent(pending.snapshot)
@@ -96,30 +99,41 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
       {children}
       {toast && (
         <div className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-50 h-14 w-[calc(100%-1rem)] max-w-[1184px] -translate-x-1/2 overflow-hidden rounded-full border bg-background/95 p-1 text-sm shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <div
-            role="status"
-            className="flex h-full items-center justify-between gap-4 px-3"
-          >
-            <span>{toast.message}</span>
+          <div className="flex h-full items-center justify-between gap-2 px-3">
+            <span role="status">{toast.message}</span>
             {toast.action && (
-              <Button
-                type="button"
-                variant="link"
-                className="h-auto shrink-0 p-0"
-                onClick={async () => {
-                  const action = toast.action
-                  if (!action) return
-                  setActionPending(action.keepLoading === true)
-                  setToast(null)
-                  try {
-                    await action.onClick()
-                  } finally {
-                    setActionPending(false)
-                  }
-                }}
-              >
-                {toast.action.label}
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-11 px-2"
+                  onClick={async () => {
+                    const action = toast.action
+                    if (!action) return
+                    setActionPending(action.keepLoading === true)
+                    setToast(null)
+                    try {
+                      await action.onClick()
+                    } finally {
+                      setActionPending(false)
+                    }
+                  }}
+                >
+                  {toast.action.label}
+                </Button>
+                {toast.action.dismissible && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 rounded-full text-muted-foreground"
+                    aria-label="Dismiss notification"
+                    onClick={() => setToast(null)}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </div>

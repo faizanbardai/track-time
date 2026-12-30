@@ -41,6 +41,7 @@ const DeleteEvent = ({ eventId, eventTitle }: DeleteEventProps) => {
         showToast('Event deleted', {
           label: 'Undo',
           keepLoading: true,
+          dismissible: true,
           onClick: async () => {
             try {
               await restoreDeletedEvent(snapshot)
