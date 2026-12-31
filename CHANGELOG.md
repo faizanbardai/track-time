@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.12.0...track-time-v0.13.0) (2026-12-31)
+
+
+### Features
+
+* animate event list interactions ([#106](https://github.com/faizanbardai/track-time/issues/106)) ([cd8e8ef](https://github.com/faizanbardai/track-time/commit/cd8e8ef60e529d64bbcba36890a2c078d0c3254b))
+
 ## [0.12.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.11.0...track-time-v0.12.0) (2026-12-31)
 
 
