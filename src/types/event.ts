@@ -47,6 +47,8 @@ export interface TagEventOrder {
 
 export type EventWithTags = Event & {
   tags: Tag[]
+  /** Position in the tag whose event list was loaded. */
+  tagSortOrder?: number
 }
 
 export type EventFormData = {

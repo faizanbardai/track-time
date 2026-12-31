@@ -2,6 +2,7 @@ import { Counter } from '@/components/Counter'
 import {
   formatEventCardDate,
   formatEventDateTime,
+  getEventBounds,
   getEventDurationLabel,
 } from '@/helpers/datetime/eventTiming'
 import { useEventListClock } from './EventListClock'
@@ -11,10 +12,13 @@ import { EventWithTags } from '@/types/event'
 import dayjs, { Dayjs } from 'dayjs'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { memo, useMemo } from 'react'
+import { memo, useContext, useEffect, useMemo, useRef } from 'react'
+import { useAnimate } from 'motion/react'
 import { ANNIVERSARY_TAG_ID, cacheEvent } from '@/helpers/indexedDB'
 import { useSettings } from '@/components/providers/settings'
 import type { TodayEventReasons } from '@/helpers/eventViews'
+import { prefersReducedMotion } from '@/components/ui/usePrefersReducedMotion'
+import { MILESTONE_HIGHLIGHT_DURATION, MilestoneExitTime } from './EventListRow'
 
 interface ListEventProps {
   event: EventWithTags
@@ -100,7 +104,7 @@ const EventCard = ({
             {event.title}
           </CardTitle>
           {liveCounter ? (
-            <LiveEventCounter event={event} />
+            <LiveEventCounter event={event} highlightMilestones={interactive} />
           ) : (
             now && (
               <div className="ml-auto max-w-full shrink-0 text-right text-2xl font-semibold leading-tight tabular-nums tracking-tight text-timer sm:text-3xl">
@@ -152,10 +156,49 @@ const TodayReason = ({ children }: { children: string }) => (
   </span>
 )
 
-const LiveEventCounter = ({ event }: { event: EventWithTags }) => {
-  const now = useEventListClock()
+const LiveEventCounter = ({
+  event,
+  highlightMilestones,
+}: {
+  event: EventWithTags
+  highlightMilestones: boolean
+}) => {
+  const currentTime = useEventListClock()
+  const now = useContext(MilestoneExitTime) ?? currentTime
+  const [highlight, animate] = useAnimate<HTMLSpanElement>()
+  const bounds = useMemo(() => getEventBounds(event), [event])
+  const previous = useRef({ now, bounds })
+
+  useEffect(() => {
+    const last = previous.current
+    previous.current = { now, bounds }
+    const crossed = (target: Dayjs | null) =>
+      target && last.now.isBefore(target) && !now.isBefore(target)
+
+    if (
+      highlightMilestones &&
+      last.bounds === bounds &&
+      (crossed(bounds.start) || crossed(bounds.end)) &&
+      !prefersReducedMotion()
+    ) {
+      void animate(
+        highlight.current,
+        { opacity: [0, 1, 0] },
+        {
+          duration: MILESTONE_HIGHLIGHT_DURATION,
+          times: [0, 0.2, 1],
+        },
+      )
+    }
+  }, [animate, bounds, highlight, highlightMilestones, now])
+
   return (
-    <div className="ml-auto max-w-full shrink-0 text-right text-2xl font-semibold leading-tight tabular-nums tracking-tight text-timer sm:text-3xl">
+    <div className="relative isolate ml-auto max-w-full shrink-0 text-right text-2xl font-semibold leading-tight tabular-nums tracking-tight text-timer sm:text-3xl">
+      <span
+        ref={highlight}
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-x-2 -inset-y-1 -z-10 rounded-lg bg-primary/20 opacity-0 motion-reduce:hidden"
+      />
       <Counter event={event} now={now} />
     </div>
   )

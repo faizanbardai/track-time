@@ -7,6 +7,18 @@ interface PendingDeleteUndo {
   expiresAt: number
 }
 
+let pendingDeleteExit: PendingDeleteUndo | null = null
+
+export const queueDeletedEventExit = (snapshot: DeletedEventSnapshot) => {
+  pendingDeleteExit = { snapshot, expiresAt: Date.now() + 5000 }
+}
+
+export const takeDeletedEventExit = () => {
+  const pending = pendingDeleteExit
+  pendingDeleteExit = null
+  return pending && pending.expiresAt > Date.now() ? pending.snapshot : null
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object'
 

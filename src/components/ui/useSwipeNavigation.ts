@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import { type SwipeEventData, useSwipeable } from 'react-swipeable'
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 
 const TRACKING_DELTA = 8
 const HORIZONTAL_INTENT_RATIO = 1.25
@@ -21,9 +22,6 @@ const INTERACTIVE_TARGET_SELECTOR =
   'a, button, input, label, select, textarea, [role="button"], [data-swipe-navigation-ignore]'
 
 type SwipeDirection = 'next' | 'previous'
-
-const prefersReducedMotion = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export const hasHorizontalSwipeIntent = (absX: number, absY: number) =>
   absX >= absY * HORIZONTAL_INTENT_RATIO

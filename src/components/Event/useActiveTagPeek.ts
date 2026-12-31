@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { prefersReducedMotion } from '@/components/ui/usePrefersReducedMotion'
 
 const TAG_PEEK_WIDTH = 20
 const TAG_SCROLLER_PADDING = 8
@@ -45,9 +46,7 @@ export const useActiveTagPeek = (activeTagId: string) => {
 
     tagScroller.scrollTo({
       left: tagScroller.scrollLeft + scrollDelta,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'auto'
-        : 'smooth',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     })
   }, [activeTagId])
 

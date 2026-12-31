@@ -183,7 +183,10 @@ export const useListEvents = () => {
   useEffect(() => {
     const refreshEvents = () => {
       eventsByTagRef.current = {}
-      setEventsByTag({})
+      // Keep the active rows mounted so the next query can animate their changes.
+      setEventsByTag((current) =>
+        activeTagId in current ? { [activeTagId]: current[activeTagId] } : {},
+      )
       setLoadError(null)
       setLoading(true)
       setRefreshVersion((version) => version + 1)
@@ -191,7 +194,7 @@ export const useListEvents = () => {
 
     window.addEventListener(DATA_CHANGED_EVENT, refreshEvents)
     return () => window.removeEventListener(DATA_CHANGED_EVENT, refreshEvents)
-  }, [])
+  }, [activeTagId])
 
   useEffect(() => {
     if (!dbReady || !selectionReady || dbError || (today && !todayLoaded))
@@ -211,7 +214,7 @@ export const useListEvents = () => {
         ...eventsByTagRef.current,
         [tagId]: loadedEvents,
       }
-      setEventsByTag(eventsByTagRef.current)
+      setEventsByTag((current) => ({ ...current, [tagId]: loadedEvents }))
     }
 
     const cachedEvents = eventsByTagRef.current[activeTagId]
@@ -274,6 +277,8 @@ export const useListEvents = () => {
     persistActiveTag(tagId)
   }
 
+  const activeLoading = !activeTagLoaded || (today ? !todayLoaded : loading)
+
   return {
     activeTagId,
     todayAvailable,
@@ -281,16 +286,8 @@ export const useListEvents = () => {
     events,
     viewNow,
     eventsByTag,
-    initialLoading:
-      !dbError &&
-      !loadError &&
-      (loading || !activeTagLoaded) &&
-      !hasLoadedAnyTag,
-    tagLoading:
-      !dbError &&
-      !loadError &&
-      (loading || !activeTagLoaded) &&
-      hasLoadedAnyTag,
+    initialLoading: !dbError && !loadError && activeLoading && !hasLoadedAnyTag,
+    tagLoading: !dbError && !loadError && activeLoading && hasLoadedAnyTag,
     error: dbError
       ? `Local storage is unavailable: ${dbError}`
       : (loadError ?? tagLoadError),
