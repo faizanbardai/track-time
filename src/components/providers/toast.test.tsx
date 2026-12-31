@@ -42,15 +42,29 @@ const ToastTrigger = ({
   )
 }
 
+const ToastTestApp = ({
+  keepLoading,
+  onUndo,
+  showTrigger = true,
+}: {
+  keepLoading?: boolean
+  onUndo?: () => void
+  showTrigger?: boolean
+}) => (
+  <LoadingProvider>
+    <ToastProvider focusFallbackId="app-content">
+      <GlobalLoader />
+      <main id="app-content" tabIndex={-1}>
+        {showTrigger && (
+          <ToastTrigger keepLoading={keepLoading} onUndo={onUndo} />
+        )}
+      </main>
+    </ToastProvider>
+  </LoadingProvider>
+)
+
 const renderToast = (keepLoading = false, onUndo?: () => void) =>
-  render(
-    <LoadingProvider>
-      <ToastProvider>
-        <GlobalLoader />
-        <ToastTrigger keepLoading={keepLoading} onUndo={onUndo} />
-      </ToastProvider>
-    </LoadingProvider>,
-  )
+  render(<ToastTestApp keepLoading={keepLoading} onUndo={onUndo} />)
 
 const isGlobalLoading = () =>
   document.querySelector('[aria-busy="true"]') !== null
@@ -108,20 +122,93 @@ describe('ToastProvider', () => {
     expect(isGlobalLoading()).toBe(false)
   })
 
+  it('announces Undo in the status region that was present before deletion', () => {
+    renderToast()
+    const announcement = screen
+      .getAllByRole('status')
+      .find((status) => status.getAttribute('aria-atomic') === 'true')
+    expect(announcement?.textContent).toBe('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show toast' }))
+
+    expect(announcement?.textContent).toBe('Event deleted Undo available.')
+  })
+
+  it('pauses expiry while either toast button has focus and resumes with the remaining time', () => {
+    renderToast()
+    const trigger = screen.getByRole('button', { name: 'Show toast' })
+    fireEvent.click(trigger)
+
+    act(() => {
+      vi.advanceTimersByTime(1000)
+      screen.getByRole('button', { name: 'Undo' }).focus()
+      vi.advanceTimersByTime(5000)
+    })
+    expect(screen.getByRole('button', { name: 'Undo' })).toBe(
+      document.activeElement,
+    )
+
+    act(() => {
+      screen.getByRole('button', { name: 'Dismiss notification' }).focus()
+      vi.advanceTimersByTime(5000)
+    })
+    expect(screen.getByRole('button', { name: 'Dismiss notification' })).toBe(
+      document.activeElement,
+    )
+
+    act(() => {
+      trigger.focus()
+      vi.advanceTimersByTime(3999)
+    })
+    expect(screen.getByText('Event deleted')).toBeTruthy()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.queryByText('Event deleted')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
+
   it('dismisses the delete notification immediately without undoing', () => {
     const undo = vi.fn()
     renderToast(true, undo)
-    fireEvent.click(screen.getByRole('button', { name: 'Show toast' }))
+    const trigger = screen.getByRole('button', { name: 'Show toast' })
+    const dismiss = () =>
+      screen.getByRole('button', { name: 'Dismiss notification' })
+    act(() => {
+      trigger.focus()
+    })
+    fireEvent.click(trigger)
     expect(isGlobalLoading()).toBe(true)
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss notification' }),
-    )
+    act(() => {
+      dismiss().focus()
+    })
+    fireEvent.click(dismiss())
 
     expect(screen.queryByText('Event deleted')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
     expect(isGlobalLoading()).toBe(false)
     expect(undo).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('focuses the page content when the previous control was removed', () => {
+    const { rerender } = renderToast()
+    const trigger = screen.getByRole('button', { name: 'Show toast' })
+    act(() => {
+      trigger.focus()
+    })
+    fireEvent.click(trigger)
+    const dismiss = screen.getByRole('button', { name: 'Dismiss notification' })
+    act(() => {
+      dismiss.focus()
+    })
+
+    rerender(<ToastTestApp showTrigger={false} />)
+    fireEvent.click(dismiss)
+
+    expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 
   it('keeps loading until an opted-in action completes', async () => {
