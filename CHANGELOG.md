@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.11.0...track-time-v0.12.0) (2026-12-31)
+
+
+### Features
+
+* let users dismiss the delete undo toast ([#104](https://github.com/faizanbardai/track-time/issues/104)) ([536f5dc](https://github.com/faizanbardai/track-time/commit/536f5dce84cbe38a3cbf437d8a57d6e5bb1da4e3))
+
 ## [0.11.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.10.0...track-time-v0.11.0) (2026-12-26)
 
 
