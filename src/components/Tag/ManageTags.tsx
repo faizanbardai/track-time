@@ -268,7 +268,7 @@ export const ManageTags = () => {
     try {
       await deleteTag(tag.id)
       await loadTags()
-      showToast(`Tag “${tag.name}” deleted`)
+      showToast(`Tag “${tag.name}” deleted`, { dismissible: true })
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete tag')
     } finally {

@@ -39,15 +39,18 @@ const DeleteEvent = ({ eventId, eventTitle }: DeleteEventProps) => {
       navigateWithOfflineFallback('/', () => router.push('/'))
       if (!offline) {
         showToast('Event deleted', {
-          label: 'Undo',
-          keepLoading: true,
-          onClick: async () => {
-            try {
-              await restoreDeletedEvent(snapshot)
-              showToast('Event restored')
-            } catch {
-              showToast('Unable to restore event')
-            }
+          dismissible: true,
+          action: {
+            label: 'Undo',
+            keepLoading: true,
+            onClick: async () => {
+              try {
+                await restoreDeletedEvent(snapshot)
+                showToast('Event restored', { dismissible: true })
+              } catch {
+                showToast('Unable to restore event', { dismissible: true })
+              }
+            },
           },
         })
       }

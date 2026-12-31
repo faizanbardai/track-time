@@ -74,11 +74,17 @@ export default function RootLayout({
           <LoadingProvider>
             <SettingsProvider>
               <IndexedDBProvider>
-                <ToastProvider>
+                <ToastProvider focusFallbackId="app-content">
                   <div className="grid min-h-dvh grid-rows-[auto_auto_1fr]">
                     <AppHeader />
                     <GlobalLoader />
-                    <Container className="grid min-w-0">{children}</Container>
+                    <Container
+                      id="app-content"
+                      tabIndex={-1}
+                      className="grid min-w-0"
+                    >
+                      {children}
+                    </Container>
                   </div>
                 </ToastProvider>
               </IndexedDBProvider>
