@@ -14,16 +14,21 @@ import {
   UPCOMING_TAG_ID,
   TODAY_TAG_ID,
 } from '@/helpers/indexedDB'
-import type { EventWithTags } from '@/types/event'
+import type { EventWithTags, Tag } from '@/types/event'
 import {
+  filterTodayEvents,
   getEventsForView,
   getTodayEventReasons,
   type EventSortMode,
 } from '@/helpers/eventViews'
 import { cn } from '@/lib/utils'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { takeDeletedEventExit } from '@/lib/pendingDeleteUndo'
+import { usePrefersReducedMotion } from '@/components/ui/usePrefersReducedMotion'
 import { shouldRefreshSwipePreview } from './swipePreview'
 import { EventTimeline } from './EventTimeline'
+import { EventListRow } from './EventListRow'
 
 export const PreviewPanel = ({
   events: sourceEvents,
@@ -112,8 +117,6 @@ const ListEventsContent = () => {
   }
   const isEmptyAllView =
     activeTagId === ALL_TAG_ID && events.length === 0 && !error
-  const isEmptyAnniversaryView =
-    activeTagId === ANNIVERSARY_TAG_ID && events.length === 0 && !error
 
   return (
     <div
@@ -143,19 +146,15 @@ const ListEventsContent = () => {
               isSettling={isSettling}
               sortMode={sortMode}
             />
-          ) : isEmptyAllView ? (
-            <EmptyEvents />
-          ) : isEmptyAnniversaryView ? (
-            <p className="mx-auto max-w-sm px-4 py-12 text-center text-sm text-muted-foreground">
-              No anniversaries yet. Enable “Show progress to next anniversary”
-              on an event to see it here.
-            </p>
           ) : (
             <StaticEventList
               events={events}
               viewNow={viewNow}
               activeTagId={activeTagId}
               sortMode={sortMode}
+              tags={tags}
+              ready={!tagLoading && !error}
+              showEmptyState={!error}
             />
           )
         }
@@ -181,35 +180,134 @@ const StaticEventList = ({
   viewNow,
   activeTagId,
   sortMode,
+  tags,
+  ready,
+  showEmptyState,
 }: {
   events: EventWithTags[]
   viewNow: Dayjs
   activeTagId: string
   sortMode: EventSortMode
+  tags: Tag[]
+  ready: boolean
+  showEmptyState: boolean
 }) => {
-  if (activeTagId !== TODAY_TAG_ID) {
+  const [deletedEvent, setDeletedEvent] = useState<EventWithTags | null>(null)
+  const reduceMotion = usePrefersReducedMotion()
+  const today = activeTagId === TODAY_TAG_ID
+  const upcoming = activeTagId === UPCOMING_TAG_ID
+  const anniversary = activeTagId === ANNIVERSARY_TAG_ID
+
+  useLayoutEffect(() => {
+    if (!ready) return
+    const snapshot = takeDeletedEventExit()
+    if (!snapshot || reduceMotion) return
+
+    const tagIds = new Set(snapshot.orders.map(({ tagId }) => tagId))
+    if (
+      activeTagId !== ALL_TAG_ID &&
+      !today &&
+      !upcoming &&
+      !anniversary &&
+      !tagIds.has(activeTagId)
+    )
+      return
+
+    // Paint the deleted card in its former position before letting it exit.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDeletedEvent({
+      ...snapshot.event,
+      tags: tags.filter(({ id }) => tagIds.has(id)),
+      tagSortOrder: snapshot.orders.find(
+        ({ tagId }) =>
+          tagId === (today || anniversary ? ALL_TAG_ID : activeTagId),
+      )?.sortOrder,
+    })
+  }, [activeTagId, anniversary, ready, reduceMotion, tags, today, upcoming])
+
+  useEffect(() => {
+    if (!deletedEvent) return
+    let exitFrame = 0
+    const paintedFrame = requestAnimationFrame(() => {
+      exitFrame = requestAnimationFrame(() => setDeletedEvent(null))
+    })
+    return () => {
+      cancelAnimationFrame(paintedFrame)
+      cancelAnimationFrame(exitFrame)
+    }
+  }, [deletedEvent])
+
+  let displayEvents = events
+  let deletedEventId: string | undefined
+  if (
+    deletedEvent &&
+    !reduceMotion &&
+    !events.some(({ id }) => id === deletedEvent.id)
+  ) {
+    // Recreate the storage order that the stable date sort uses for ties.
+    const restoredOrder = [...events, deletedEvent].sort((first, second) => {
+      const position = (first.tagSortOrder ?? 0) - (second.tagSortOrder ?? 0)
+      return (
+        position || (first.id < second.id ? -1 : Number(first.id !== second.id))
+      )
+    })
+    displayEvents = getEventsForView(
+      today ? filterTodayEvents(restoredOrder, viewNow) : restoredOrder,
+      { upcoming, anniversary, sortMode },
+      viewNow,
+    )
+    deletedEventId = deletedEvent.id
+  }
+  const emptyState =
+    showEmptyState &&
+    displayEvents.length === 0 &&
+    (activeTagId === ALL_TAG_ID ? (
+      <EmptyEvents />
+    ) : anniversary ? (
+      <p className="mx-auto max-w-sm px-4 py-12 text-center text-sm text-muted-foreground">
+        No anniversaries yet. Enable “Show progress to next anniversary” on an
+        event to see it here.
+      </p>
+    ) : null)
+
+  if (!today) {
     return (
       <EventTimeline
-        events={events}
+        events={displayEvents}
         now={viewNow}
         sortMode={sortMode}
         activeTagId={activeTagId}
         liveCounter
+        reduceMotion={reduceMotion}
+        deletedEventId={deletedEventId}
+        emptyState={emptyState}
       />
     )
   }
 
+  const Row = reduceMotion ? 'section' : EventListRow
+  const rows = displayEvents.map((event) => (
+    <Row
+      key={event.id}
+      {...(!reduceMotion && { deleted: deletedEventId === event.id })}
+    >
+      <MemoizedListEvent
+        event={event}
+        liveCounter
+        activeTagId={activeTagId}
+        todayReasons={getTodayEventReasons(event, dayjs())}
+      />
+    </Row>
+  ))
   return (
-    <div className="grid min-h-full grid-cols-1 content-start gap-2">
-      {events.map((event) => (
-        <MemoizedListEvent
-          key={event.id}
-          event={event}
-          liveCounter
-          activeTagId={activeTagId}
-          todayReasons={getTodayEventReasons(event, dayjs())}
-        />
-      ))}
+    <div className="relative grid min-h-full grid-cols-1 content-start gap-2">
+      {reduceMotion ? (
+        rows
+      ) : (
+        <AnimatePresence initial={false} mode="popLayout">
+          {rows}
+        </AnimatePresence>
+      )}
     </div>
   )
 }

@@ -10,7 +10,10 @@ import {
   isBrowserOffline,
   navigateWithOfflineFallback,
 } from '@/lib/offlineNavigation'
-import { storePendingDeleteUndo } from '@/lib/pendingDeleteUndo'
+import {
+  queueDeletedEventExit,
+  storePendingDeleteUndo,
+} from '@/lib/pendingDeleteUndo'
 
 interface DeleteEventProps {
   eventId: string
@@ -35,6 +38,8 @@ const DeleteEvent = ({ eventId, eventTitle }: DeleteEventProps) => {
       const offline = isBrowserOffline()
       if (offline) {
         storePendingDeleteUndo(snapshot, Date.now() + 30_000)
+      } else {
+        queueDeletedEventExit(snapshot)
       }
       navigateWithOfflineFallback('/', () => router.push('/'))
       if (!offline) {

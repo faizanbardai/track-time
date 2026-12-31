@@ -5,7 +5,10 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLoadingActions } from '@/components/providers/loading'
 import { restoreDeletedEvent } from '@/helpers/indexedDB'
-import { takePendingDeleteUndo } from '@/lib/pendingDeleteUndo'
+import {
+  queueDeletedEventExit,
+  takePendingDeleteUndo,
+} from '@/lib/pendingDeleteUndo'
 
 const DEFAULT_TOAST_DURATION = 5000
 
@@ -95,6 +98,7 @@ export const ToastProvider = ({
   useEffect(() => {
     const pending = takePendingDeleteUndo()
     if (!pending) return
+    queueDeletedEventExit(pending.snapshot)
 
     // Restore the one-shot undo notice read from session storage after navigation.
     // eslint-disable-next-line react-hooks/set-state-in-effect

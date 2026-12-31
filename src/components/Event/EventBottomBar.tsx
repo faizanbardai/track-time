@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
+import { LayoutGroup, motion } from 'motion/react'
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
@@ -29,6 +30,9 @@ import { useActiveTagPeek } from '@/components/Event/useActiveTagPeek'
 import { cn } from '@/lib/utils'
 import { BottomBar } from '@/components/ui/BottomBar'
 import { BottomPill } from '@/components/ui/BottomPill'
+import { usePrefersReducedMotion } from '@/components/ui/usePrefersReducedMotion'
+
+const MotionBottomBar = motion.create(BottomBar)
 
 interface EventBottomBarProps {
   activeTagId: string
@@ -50,12 +54,15 @@ const TagButton = ({
   tag,
   activeTagId,
   onSelectTag,
+  reduceMotion,
 }: {
   tag: Tag
   activeTagId: string
   onSelectTag: (tagId: string) => void
+  reduceMotion: boolean
 }) => {
   const active = tag.id === activeTagId
+  const Indicator = reduceMotion ? 'span' : motion.span
 
   return (
     <Button
@@ -68,12 +75,26 @@ const TagButton = ({
     >
       <span
         className={cn(
-          'inline-flex h-8 items-center rounded-full px-3 text-[15px] transition-colors',
+          'relative isolate inline-flex h-8 items-center rounded-full px-3 text-[15px] transition-colors',
           active
-            ? 'bg-primary text-primary-foreground shadow-xs group-hover:bg-primary/90'
+            ? 'text-primary'
             : 'group-hover:bg-accent group-hover:text-accent-foreground dark:group-hover:bg-accent/50',
         )}
       >
+        {active && (
+          <Indicator
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-primary/15 ring-1 ring-inset ring-primary/30 group-hover:bg-primary/20"
+            {...(!reduceMotion && {
+              layoutId: 'active-tag',
+              transition: {
+                type: 'spring' as const,
+                stiffness: 460,
+                damping: 38,
+              },
+            })}
+          />
+        )}
         {tag.name}
       </span>
     </Button>
@@ -88,6 +109,7 @@ export const EventBottomBar = ({
   onToggleSort,
   todayAvailable = false,
 }: EventBottomBarProps) => {
+  const reduceMotion = usePrefersReducedMotion()
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const viewPickerRef = useRef<HTMLDivElement>(null)
   const viewButtonRef = useRef<HTMLButtonElement>(null)
@@ -168,7 +190,7 @@ export const EventBottomBar = ({
   const SortIcon = sortMode === 'asc' ? ArrowUpWideNarrow : ArrowDownWideNarrow
 
   return (
-    <BottomBar className="max-w-[1184px]">
+    <MotionBottomBar layoutRoot className="max-w-[1184px]">
       <nav aria-label="Event views and tag filters">
         <div className="flex items-center gap-2">
           <div className="relative shrink-0" ref={viewPickerRef}>
@@ -222,20 +244,24 @@ export const EventBottomBar = ({
             )}
           </div>
           <BottomPill className="min-w-0 flex-1">
-            <div
+            <motion.div
               ref={tagScrollerRef}
+              layoutScroll
               className="flex min-w-0 flex-1 items-center gap-0 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               aria-label="Custom tags"
             >
-              {customTags.map((tag) => (
-                <TagButton
-                  key={tag.id}
-                  tag={tag}
-                  activeTagId={activeTagId}
-                  onSelectTag={onSelectTag}
-                />
-              ))}
-            </div>
+              <LayoutGroup>
+                {customTags.map((tag) => (
+                  <TagButton
+                    key={tag.id}
+                    tag={tag}
+                    activeTagId={activeTagId}
+                    onSelectTag={onSelectTag}
+                    reduceMotion={reduceMotion}
+                  />
+                ))}
+              </LayoutGroup>
+            </motion.div>
           </BottomPill>
           <Button
             type="button"
@@ -250,6 +276,6 @@ export const EventBottomBar = ({
           </Button>
         </div>
       </nav>
-    </BottomBar>
+    </MotionBottomBar>
   )
 }

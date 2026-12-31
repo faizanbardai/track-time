@@ -414,9 +414,10 @@ export const listEventsByTag = async (
       .filter((event): event is Event => Boolean(event))
       .map((event) => [event.id, event]),
   )
-  const sortedEvents = orderedEventIds
-    .map((order) => eventsById.get(order.eventId))
-    .filter((event): event is Event => Boolean(event))
+  const sortedEvents = orderedEventIds.flatMap(({ eventId, sortOrder }) => {
+    const event = eventsById.get(eventId)
+    return event ? [{ ...event, tagSortOrder: sortOrder }] : []
+  })
 
   return attachTagsToEvents(sortedEvents)
 }
