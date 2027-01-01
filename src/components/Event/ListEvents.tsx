@@ -133,6 +133,7 @@ const ListEventsContent = () => {
       </span>
       <SwipePager
         activeKey={activeTagId}
+        disabled={isEmptyAllView && !tagLoading}
         keys={tags
           .filter(({ id }) => id !== TODAY_TAG_ID || todayAvailable)
           .map(({ id }) => id)}

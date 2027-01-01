@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import dayjs from 'dayjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -38,20 +38,6 @@ vi.mock('@/components/Event/EventBottomBar', () => ({
 
 vi.mock('@/components/providers/settings', () => ({
   useSettings: () => ({ showTimelineDividers: true }),
-}))
-
-vi.mock('@/components/ui/SwipePager', () => ({
-  SwipePager: ({
-    activeKey,
-    renderPanel,
-  }: {
-    activeKey: string
-    renderPanel: (
-      key: string,
-      active: boolean,
-      isSettling: boolean,
-    ) => ReactNode
-  }) => renderPanel(activeKey, true, false),
 }))
 
 const event: EventWithTags = {
@@ -118,9 +104,69 @@ const renderEventsView = (
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('ListEvents', () => {
+  it('keeps the empty All view stationary and enables swipes once events exist', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const selectTag = vi.fn()
+    const listState = {
+      activeTagId: ALL_TAG_ID,
+      initialLoading: false,
+      tagLoading: false,
+      viewNow,
+      events: [],
+      eventsByTag: { [ALL_TAG_ID]: [], [UPCOMING_TAG_ID]: [] },
+      tags: [
+        { id: ALL_TAG_ID, name: 'All' },
+        { id: UPCOMING_TAG_ID, name: 'Upcoming' },
+      ],
+      selectTag,
+      sortMode: 'asc',
+      error: null,
+    }
+    mockedUseListEvents.mockReturnValue(listState)
+    const { rerender } = render(<ListEvents />)
+    const surface = screen.getByTestId('tag-swipe-surface')
+    const track = surface.firstElementChild as HTMLElement
+    const centeredTransform = track.style.transform
+    Object.defineProperty(surface, 'clientWidth', { value: 390 })
+
+    const startSwipe = () => {
+      fireEvent.touchStart(surface, {
+        touches: [{ clientX: 320, clientY: 100 }],
+      })
+      fireEvent.touchMove(surface, {
+        touches: [{ clientX: 100, clientY: 100 }],
+      })
+    }
+    const endSwipe = () => {
+      fireEvent.touchEnd(surface, {
+        changedTouches: [{ clientX: 100, clientY: 100 }],
+      })
+    }
+
+    startSwipe()
+    expect(track.style.transform).toBe(centeredTransform)
+    endSwipe()
+    expect(selectTag).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('link', { name: 'Create your first event' }),
+    ).toBeTruthy()
+
+    mockedUseListEvents.mockReturnValue({
+      ...listState,
+      events: [event],
+      eventsByTag: { ...listState.eventsByTag, [ALL_TAG_ID]: [event] },
+    })
+    rerender(<ListEvents />)
+    startSwipe()
+    expect(track.style.transform).toContain('-220px')
+    endSwipe()
+    expect(selectTag).toHaveBeenCalledWith(UPCOMING_TAG_ID)
+  })
+
   it('keeps loaded events visible when a recoverable error is present', () => {
     mockedUseListEvents.mockReturnValue({
       activeTagId: 'all',
@@ -129,7 +175,7 @@ describe('ListEvents', () => {
       viewNow,
       events: [event],
       eventsByTag: { all: [event] },
-      tags: [],
+      tags: [{ id: ALL_TAG_ID, name: 'All' }],
       selectTag: vi.fn(),
       sortMode: 'asc',
       error: 'Unable to preload events for an adjacent tag',
