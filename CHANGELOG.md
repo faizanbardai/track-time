@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/faizanbardai/track-time/compare/track-time-v0.13.0...track-time-v0.13.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* prevent swiping from the empty All events view ([#108](https://github.com/faizanbardai/track-time/issues/108)) ([429c2bc](https://github.com/faizanbardai/track-time/commit/429c2bc411c2e91007411aa137cf13649445683c))
+
 ## [0.13.0](https://github.com/faizanbardai/track-time/compare/track-time-v0.12.0...track-time-v0.13.0) (2026-12-31)
 
 
